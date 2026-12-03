@@ -231,7 +231,7 @@ if sys.platform == "darwin":
             # No microphone, camera, contacts or location usage strings: the
             # app requests none of those, and declaring one it does not use is
             # a review rejection.
-            "LSMinimumSystemVersion": "12.0",
+            "LSMinimumSystemVersion": "13.0",
 
             # Both are REQUIRED and they are not interchangeable.
             # CFBundleShortVersionString is the marketing version a buyer
