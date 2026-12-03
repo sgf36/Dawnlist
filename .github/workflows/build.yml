@@ -152,7 +152,7 @@ jobs:
             variant: direct       # Website download -> dist/Dawnlist-windows-*.zip
           - os: macos-latest
             variant: direct       # Bundle guards, and a .dmg only on request
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && 'xcode-27' || matrix.os }}
     # GitHub's default is six hours, which is far longer than anything here
     # should legitimately take.
     timeout-minutes: 60
@@ -580,7 +580,7 @@ jobs:
     # Connect without one test having run in the same workflow.
     needs: [worker, build]
     environment: app-store
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
