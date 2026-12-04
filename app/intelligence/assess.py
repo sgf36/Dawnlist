@@ -178,8 +178,8 @@ def job_ref(job: Job) -> str:
     """The ref a posting is shown to the model under, and matched back by.
 
     Qualified by provider, because a provider's ids are unique only within
-    that provider. An alert email's LinkedIn number and a TheirStack id can be
-    the same digits, and keyed by the bare id the second posting in a batch
+    that provider. Two sources' numeric ids can be the
+    same digits, and keyed by the bare id the second posting in a batch
     replaced the first: one took the other's verdict, and the other was never
     judged and never reported unread.
     """

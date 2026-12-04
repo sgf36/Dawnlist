@@ -224,7 +224,7 @@ def test_the_plans_offered_are_the_workers_plans():
     plans_js = (pathlib.Path(__file__).resolve().parents[1] / "server"
                 / "dawnlist-feed-worker" / "src" / "plans.js").read_text(encoding="utf-8")
     block = plans_js.split("export const PLANS = {", 1)[1].split("\n};", 1)[0]
-    worker = set(re.findall(r"^  (\w+): \{", block, re.M))
+    worker = set(re.findall(r"^  (\w+):\s+\{", block, re.M))
     assert set(admin.PLANS) == worker
 
 

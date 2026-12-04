@@ -1,4 +1,4 @@
 {
   "name": "Dawnlist månadsprenumeration",
-  "description": "Låser upp Dawnlists dagliga jobbflöde, bedömningar av jobbannonser och meddelandeutkast i en månad. Förnyas varje månad tills den sägs upp. Du behöver fortfarande en egen Anthropic API-nyckel."
+  "description": "Låser upp Dawnlists dagliga körning i en månad — läsa dina jobbbevakningar, bedöma varje annons mot din brief och skriva utkast till dina meddelanden. Förnyas varje månad tills den sägs upp. Du behöver fortfarande en egen Anthropic API-nyckel."
 }

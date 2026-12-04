@@ -136,12 +136,9 @@ export function emailShell({ title, preheader, bodyHtml, lang = 'en' }) {
  * screen while copying them correctly, so the reader sees a key that does not
  * match what they paste.
  */
-export function licenceEmail({ licenceKey, postingsPerDay, lang = 'en' }) {
+export function licenceEmail({ licenceKey, lang = 'en' }) {
   const t = strings(lang);
   const key = escapeHtml(licenceKey);
-  const allowance = postingsPerDay
-    ? t.allowance.replace('{count}', Number(postingsPerDay).toLocaleString(lang === 'en' ? 'en-GB' : lang))
-    : '';
 
   const bodyHtml = `
 <p style="margin:0 0 14px;font-family:${SERIF};font-size:22px;line-height:1.25;color:${BRAND.ink};">${escapeHtml(t.heading)}</p>
@@ -151,7 +148,6 @@ export function licenceEmail({ licenceKey, postingsPerDay, lang = 'en' }) {
 </table>
 <p style="margin:0 0 8px;"><strong style="color:${BRAND.ink};">${escapeHtml(t.to_use_heading)}</strong></p>
 <p style="margin:0 0 18px;">${escapeHtml(t.to_use_body)}</p>
-${allowance ? `<p style="margin:0 0 18px;color:${BRAND.muted};">${escapeHtml(allowance)}</p>` : ''}
 <p style="margin:0 0 18px;">${escapeHtml(t.own_key)}</p>
 <p style="margin:0 0 6px;">${escapeHtml(t.not_installed)} <a href="${BRAND.site}" style="color:${BRAND.green};">dawnlist.spencerfields.com</a></p>
 <p style="margin:18px 0 0;color:${BRAND.body};">${escapeHtml(t.reply_note)}</p>`;
@@ -164,7 +160,7 @@ ${t.thanks}
 
 ${t.to_use_heading.toUpperCase()}
 ${t.to_use_body}
-${allowance ? `\n${allowance}\n` : ''}
+
 ${t.own_key}
 
 ${t.not_installed} ${BRAND.site}

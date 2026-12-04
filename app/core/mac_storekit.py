@@ -147,7 +147,7 @@ def price() -> str | None:
 
     ASKED OF APPLE, NEVER HARDCODED. Apple sets the price per storefront from
     the price point chosen in App Store Connect, and it is formatted for the
-    customer's region. A hardcoded "$79/month" is wrong in most of the 175
+    customer's region. A hardcoded "$9.99/month" is wrong in most of the 175
     territories the subscription is available in, and showing a price that
     differs from what the App Store then charges is a rejection.
     """

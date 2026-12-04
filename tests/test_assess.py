@@ -16,7 +16,7 @@ DESC = ("We are seeking a Director of Asset Management. "
 
 def job(jid="1", title="Director of Asset Management", company="Acme",
         description=DESC):
-    return Job(provider="theirstack", provider_job_id=jid, title=title,
+    return Job(provider="jobboard", provider_job_id=jid, title=title,
                company=company, description_text=description)
 
 
@@ -70,7 +70,7 @@ def test_an_unknown_bucket_becomes_a_judgement_call():
 # -- hard constraints: the model must be SHOWN what the brief constrains ----
 def _constrained(**raw):
     from datetime import date
-    return Job(provider="theirstack", provider_job_id="hc", title="Hotel Manager",
+    return Job(provider="jobboard", provider_job_id="hc", title="Hotel Manager",
                company="Acme", description_text="Run a boutique hotel.",
                salary="£30,000 a year", posted_at=date(2026, 9, 1),
                raw_criteria=raw)
@@ -106,7 +106,7 @@ def test_a_rejection_quoting_a_field_line_is_verified_against_the_block():
 
     def rejects(quote):
         def send(request):
-            return {"verdicts": [{"job_ref": "theirstack:hc", "bucket": "rejected",
+            return {"verdicts": [{"job_ref": "jobboard:hc", "bucket": "rejected",
                                   "reason": "brief: full-time only",
                                   "disqualifying_quote": quote,
                                   "requirement_checked": True}]}
@@ -170,7 +170,7 @@ def test_a_posting_the_model_skipped_is_reported_unread():
     jobs = [job("a"), job("b")]
 
     def partial(_request):
-        return {"verdicts": [{"job_ref": "theirstack:a", "bucket": "strong", "reason": "fits",
+        return {"verdicts": [{"job_ref": "jobboard:a", "bucket": "strong", "reason": "fits",
                               "disqualifying_quote": None,
                               "requirement_checked": True}]}
 
@@ -185,21 +185,21 @@ def test_resume_skips_already_judged_ids():
 
     def send(request):
         seen.append(request)
-        return {"verdicts": [{"job_ref": "theirstack:b", "bucket": "strong",
+        return {"verdicts": [{"job_ref": "jobboard:b", "bucket": "strong",
                               "reason": "x", "disqualifying_quote": None,
                               "requirement_checked": True}]}
 
     report = assess(jobs, "brief", "facts", send=send,
-                    already_judged={"theirstack:a"})
+                    already_judged={"jobboard:a"})
     assert report.complete
-    assert "ref=\"theirstack:a\"" not in seen[0]["messages"][0]["content"]
+    assert "ref=\"jobboard:a\"" not in seen[0]["messages"][0]["content"]
 
 
 def test_downgrades_are_counted_every_run():
     jobs = [job("a")]
 
     def send(_r):
-        return {"verdicts": [{"job_ref": "theirstack:a", "bucket": "rejected",
+        return {"verdicts": [{"job_ref": "jobboard:a", "bucket": "rejected",
                               "reason": "invented", "requirement_checked": True,
                               "disqualifying_quote": "must hold an MBA"}]}
 
@@ -241,11 +241,11 @@ def test_batch_results_are_keyed_by_custom_id():
     results = [
         {"custom_id": "b", "result": {"type": "succeeded", "message": {"content": [
             {"type": "text", "text": json.dumps({"verdicts": [
-                {"job_ref": "theirstack:b", "bucket": "strong", "reason": "fits",
+                {"job_ref": "jobboard:b", "bucket": "strong", "reason": "fits",
                  "disqualifying_quote": None, "requirement_checked": True}]})}]}}},
         {"custom_id": "a", "result": {"type": "succeeded", "message": {"content": [
             {"type": "text", "text": json.dumps({"verdicts": [
-                {"job_ref": "theirstack:a", "bucket": "possible", "reason": "stretch",
+                {"job_ref": "jobboard:a", "bucket": "possible", "reason": "stretch",
                  "disqualifying_quote": None, "requirement_checked": True}]})}]}}},
     ]
     verdicts, errors = merge_batch_results(results, {"a": a, "b": b})
@@ -295,7 +295,7 @@ def test_a_strong_verdict_from_a_truncated_pass_is_flagged_for_re_read():
 # every test passed throughout.
 
 def _job(ref, description):
-    return Job(provider="theirstack", provider_job_id=ref, title="GM",
+    return Job(provider="jobboard", provider_job_id=ref, title="GM",
                company="Co", locations=("London",),
                description_text=description, url="")
 
@@ -307,8 +307,8 @@ LONG = "A" * (FIRST_PASS_CHARS + 100) + " unique-marker-deep-in-the-text " + "B"
 
 def _payload(ref, bucket, reason="because", quote=None):
     # The ref the model is shown carries the provider, because provider ids
-    # are only unique within a provider. `_job` always builds a TheirStack one.
-    return {"verdicts": [{"job_ref": f"theirstack:{ref}", "bucket": bucket,
+    # are only unique within a provider. `_job` always builds a job-board one.
+    return {"verdicts": [{"job_ref": f"jobboard:{ref}", "bucket": bucket,
                           "reason": reason, "disqualifying_quote": quote,
                           "requirement_checked": True}]}
 
@@ -409,7 +409,7 @@ def test_a_possible_formed_on_a_cut_off_read_is_re_read_in_full():
 
     def send(request):
         sent.append(request)
-        return {"verdicts": [{"job_ref": "theirstack:j1", "bucket": "possible",
+        return {"verdicts": [{"job_ref": "jobboard:j1", "bucket": "possible",
                               "reason": "the rest is cut off",
                               "disqualifying_quote": None,
                               "requirement_checked": False}]}
@@ -423,7 +423,7 @@ def test_a_possible_formed_on_a_cut_off_read_is_re_read_in_full():
     sent.clear()
     assess([_job("j2", AVERAGE)], "brief", "facts",
            send=lambda r: sent.append(r) or {"verdicts": [
-               {"job_ref": "theirstack:j2", "bucket": "possible", "reason": "stretch",
+               {"job_ref": "jobboard:j2", "bucket": "possible", "reason": "stretch",
                 "disqualifying_quote": None, "requirement_checked": True}]})
     assert len(sent) == 1
 
@@ -486,16 +486,16 @@ def test_a_re_read_that_never_comes_back_is_an_error():
 
 def test_two_sources_sharing_an_id_are_never_confused():
     """Refs were bare provider ids, and ids are only unique within a provider:
-    an alert email's LinkedIn number and a TheirStack id can be the same
+    an alert email's LinkedIn number and a job-board id can be the same
     digits. In one batch the second overwrote the first in the ref map, so one
     posting took the other's verdict and the other was never judged."""
     import re
 
-    fed = Job(provider="theirstack", provider_job_id="42", title="General Manager",
+    fed = Job(provider="jobboard", provider_job_id="42", title="General Manager",
               company="Rosewood", description_text="A hotel role.")
     alert = Job(provider="alert-email", provider_job_id="42", title="Porter",
                 company="Elsewhere", description_text="A portering role.")
-    buckets = {"theirstack:42": "strong", "alert-email:42": "possible"}
+    buckets = {"jobboard:42": "strong", "alert-email:42": "possible"}
 
     def send(request):
         refs = re.findall(r'ref="([^"]+)"', request["messages"][0]["content"])
@@ -505,12 +505,12 @@ def test_two_sources_sharing_an_id_are_never_confused():
 
     report = assess([fed, alert], "brief", "facts", send=send)
     assert {v.job.provider: v.bucket for v in report.verdicts} == {
-        "theirstack": "strong", "alert-email": "possible"}
+        "jobboard": "strong", "alert-email": "possible"}
     assert report.unread == [] and report.errors == []
 
     # Resuming skips exactly the posting already judged, not both.
     sent = []
-    assess([fed, alert], "brief", "facts", already_judged={"theirstack:42"},
+    assess([fed, alert], "brief", "facts", already_judged={"jobboard:42"},
            send=lambda r: sent.append(r) or send(r))
     assert re.findall(r'ref="([^"]+)"', sent[0]["messages"][0]["content"]) \
         == ["alert-email:42"]
@@ -605,7 +605,7 @@ def test_a_fragment_too_short_to_prove_anything_is_not_a_quote():
                                  "disqualifying_quote": "RICS qualification is required",
                                  "requirement_checked": True}, job())
     assert clause.bucket == "rejected"
-    abroad = Job(provider="theirstack", provider_job_id="us", title="GM",
+    abroad = Job(provider="jobboard", provider_job_id="us", title="GM",
                  company="Acme", description_text="A hotel role.",
                  raw_criteria={"country_codes": ["US"]})
     field_line = enforce_quote_rule({"bucket": "rejected", "reason": "brief: UK only",

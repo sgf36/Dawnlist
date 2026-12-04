@@ -3,7 +3,7 @@ from app.core.dedup import dedup, recover_stranded
 from app.feed.models import Job
 
 
-def j(jid, company="Acme", title="Strategy Lead", provider="theirstack"):
+def j(jid, company="Acme", title="Strategy Lead", provider="jobboard"):
     return Job(provider=provider, provider_job_id=jid, title=title, company=company)
 
 
@@ -20,7 +20,7 @@ def test_same_company_different_role_is_not_a_duplicate():
 
 
 def test_near_duplicate_is_flagged_never_dropped():
-    r = dedup([j("1", provider="theirstack"), j("2", provider="adzuna")])
+    r = dedup([j("1", provider="jobboard"), j("2", provider="adzuna")])
     assert len(r.unique) == 2, "a near-duplicate is never silently dropped"
     assert len(r.near_duplicates) == 1
     assert "name key" in r.near_duplicates[0].reason
@@ -34,7 +34,7 @@ def test_whitespace_and_ampersand_variants_are_caught_as_near_duplicates():
 
 
 def test_already_seen_jobs_are_dropped():
-    r = dedup([j("1")], already_seen={("theirstack", "1")})
+    r = dedup([j("1")], already_seen={("jobboard", "1")})
     assert r.unique == [] and len(r.exact_duplicates) == 1
 
 
@@ -47,8 +47,8 @@ def test_counts_state_what_was_excluded():
 # -- spec 6.5 recovery ------------------------------------------------------
 def test_recovery_takes_only_positive_rows():
     rows = [
-        {"provider": "theirstack", "provider_job_id": "1", "bucket": "strong"},
-        {"provider": "theirstack", "provider_job_id": "2", "bucket": "rejected"},
+        {"provider": "jobboard", "provider_job_id": "1", "bucket": "strong"},
+        {"provider": "jobboard", "provider_job_id": "2", "bucket": "rejected"},
     ]
     out = recover_stranded(rows, decided_ids=set())
     assert [r["provider_job_id"] for r in out] == ["1"]
@@ -56,12 +56,12 @@ def test_recovery_takes_only_positive_rows():
 
 def test_recovery_dedups_by_job_id_not_name():
     rows = [
-        {"provider": "theirstack", "provider_job_id": "1", "bucket": "strong",
+        {"provider": "jobboard", "provider_job_id": "1", "bucket": "strong",
          "company": "Acme  Ltd"},
-        {"provider": "theirstack", "provider_job_id": "2", "bucket": "strong",
+        {"provider": "jobboard", "provider_job_id": "2", "bucket": "strong",
          "company": "Acme Ltd"},
     ]
-    out = recover_stranded(rows, decided_ids={("theirstack", "1")})
+    out = recover_stranded(rows, decided_ids={("jobboard", "1")})
     assert [r["provider_job_id"] for r in out] == ["2"]
 
 

@@ -47,7 +47,7 @@ def conn(tmp_path):
 
 
 class Stub(FeedProvider):
-    name = "theirstack"
+    name = "jobboard"
 
     def __init__(self, jobs):
         self.jobs = jobs
@@ -84,7 +84,7 @@ def a_run(conn, jobs):
 def test_the_last_runs_rows_come_back_from_the_database(conn):
     """The window used to be loaded with a literal empty list. Every posting
     the run assessed was on disk and nothing put it on screen."""
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme",
                      description_text="Strategy.")])
 
@@ -92,7 +92,7 @@ def test_the_last_runs_rows_come_back_from_the_database(conn):
     assert len(rows) == 1
     assert rows[0].title == "Head of Strategy"
     assert rows[0].bucket == "strong"
-    assert rows[0].job_id == "theirstack:a"
+    assert rows[0].job_id == "jobboard:a"
 
 
 def test_no_run_yet_is_no_rows_rather_than_an_error(conn):
@@ -102,23 +102,23 @@ def test_no_run_yet_is_no_rows_rather_than_an_error(conn):
 
 def test_a_decided_posting_leaves_the_pile(conn):
     """A list that does not shrink as it is worked is one people stop working."""
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme",
                      description_text="Strategy."),
-                 Job(provider="theirstack", provider_job_id="b",
+                 Job(provider="jobboard", provider_job_id="b",
                      title="Strategy Lead", company="Beta",
                      description_text="Strategy.")])
     assert len(rows_from_db(conn)) == 2
 
-    record_decision(conn, "theirstack:a", "pursue")
-    assert [r.job_id for r in rows_from_db(conn)] == ["theirstack:b"]
+    record_decision(conn, "jobboard:a", "pursue")
+    assert [r.job_id for r in rows_from_db(conn)] == ["jobboard:b"]
     assert len(rows_from_db(conn, include_decided=True)) == 2
 
 
 def test_a_screened_out_posting_is_still_a_row(conn):
     """spec 5.4 — the unlikely pile is browsable, or an over-aggressive rule
     shows up as months of silence rather than as rows to disagree with."""
-    a_run(conn, [Job(provider="theirstack", provider_job_id="n",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="n",
                      title="Night Auditor", company="Acme",
                      description_text="Front desk, overnight.")])
     rows = rows_from_db(conn)
@@ -141,36 +141,36 @@ def a_run_with(conn, jobs, bucket="strong", quote=None):
 
 
 def test_an_undecided_posting_from_an_earlier_run_is_carried_forward(conn):
-    a_run_with(conn, [Job(provider="theirstack", provider_job_id="old",
+    a_run_with(conn, [Job(provider="jobboard", provider_job_id="old",
                           title="Head of Strategy", company="Acme",
                           description_text="Strategy.")])
-    a_run_with(conn, [Job(provider="theirstack", provider_job_id="new",
+    a_run_with(conn, [Job(provider="jobboard", provider_job_id="new",
                           title="Strategy Lead", company="Beta",
                           description_text="Strategy.")])
 
     rows = {r.job_id: r for r in rows_from_db(conn)}
-    assert set(rows) == {"theirstack:old", "theirstack:new"}, (
+    assert set(rows) == {"jobboard:old", "jobboard:new"}, (
         "an undecided posting vanished when the next run finished")
-    assert rows["theirstack:old"].carried_forward is True
-    assert rows["theirstack:new"].carried_forward is False
-    assert "carried forward" in rows["theirstack:old"].reason, (
+    assert rows["jobboard:old"].carried_forward is True
+    assert rows["jobboard:new"].carried_forward is False
+    assert "carried forward" in rows["jobboard:old"].reason, (
         "the user cannot tell where a posting they do not remember came from")
-    assert rows["theirstack:old"].bucket == "strong", (
+    assert rows["jobboard:old"].bucket == "strong", (
         "the original verdict must survive the recovery")
 
 
 def test_a_decided_posting_is_not_carried_forward(conn):
     """The pile has to shrink as it is worked, across runs as well as within
     one. Deduplicated by provider job id, never by name key."""
-    a_run_with(conn, [Job(provider="theirstack", provider_job_id="old",
+    a_run_with(conn, [Job(provider="jobboard", provider_job_id="old",
                           title="Head of Strategy", company="Acme",
                           description_text="Strategy.")])
-    record_decision(conn, "theirstack:old", "pursue")
-    a_run_with(conn, [Job(provider="theirstack", provider_job_id="new",
+    record_decision(conn, "jobboard:old", "pursue")
+    a_run_with(conn, [Job(provider="jobboard", provider_job_id="new",
                           title="Strategy Lead", company="Beta",
                           description_text="Strategy.")])
 
-    assert [r.job_id for r in rows_from_db(conn)] == ["theirstack:new"]
+    assert [r.job_id for r in rows_from_db(conn)] == ["jobboard:new"]
 
 
 def test_a_rejected_posting_is_not_carried_forward(conn):
@@ -178,28 +178,28 @@ def test_a_rejected_posting_is_not_carried_forward(conn):
     # A rejection must now quote the line it rests on. One that quotes nothing
     # is unverified, becomes a judgement call, and IS carried forward — which
     # is right, and is not what this test is about.
-    a_run_with(conn, [Job(provider="theirstack", provider_job_id="old",
+    a_run_with(conn, [Job(provider="jobboard", provider_job_id="old",
                           title="Head of Strategy", company="Acme",
                           description_text="Strategy.")],
                bucket="rejected", quote="title: Head of Strategy")
-    a_run_with(conn, [Job(provider="theirstack", provider_job_id="new",
+    a_run_with(conn, [Job(provider="jobboard", provider_job_id="new",
                           title="Strategy Lead", company="Beta",
                           description_text="Strategy.")])
 
-    assert [r.job_id for r in rows_from_db(conn)] == ["theirstack:new"]
+    assert [r.job_id for r in rows_from_db(conn)] == ["jobboard:new"]
 
 
 def test_a_caller_can_ask_for_one_run_exactly(conn):
     """The funnel counts a run, not the pile. Recovery would inflate it."""
-    a_run_with(conn, [Job(provider="theirstack", provider_job_id="old",
+    a_run_with(conn, [Job(provider="jobboard", provider_job_id="old",
                           title="Head of Strategy", company="Acme",
                           description_text="Strategy.")])
-    a_run_with(conn, [Job(provider="theirstack", provider_job_id="new",
+    a_run_with(conn, [Job(provider="jobboard", provider_job_id="new",
                           title="Strategy Lead", company="Beta",
                           description_text="Strategy.")])
 
     assert [r.job_id for r in rows_from_db(conn, recover=False)] \
-        == ["theirstack:new"]
+        == ["jobboard:new"]
 
 
 # -- outreach has a way in --------------------------------------------------
@@ -268,12 +268,12 @@ def test_pursue_puts_the_employer_on_the_board(conn):
     """Pursue used to write a `decisions` row and stop. Nothing reached the
     board, so nothing came due, so no draft was ever written."""
     from app.core.board_repo import load_board
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Meridian Group",
                      description_text="Strategy.")])
     assert load_board(conn) == []
 
-    record_decision(conn, "theirstack:a", "pursue")
+    record_decision(conn, "jobboard:a", "pursue")
     board = load_board(conn)
     assert len(board) == 1
     assert board[0].company == "Meridian Group"
@@ -281,21 +281,21 @@ def test_pursue_puts_the_employer_on_the_board(conn):
 
 def test_rejecting_puts_nothing_on_the_board(conn):
     from app.core.board_repo import load_board
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme",
                      description_text="Strategy.")])
-    record_decision(conn, "theirstack:a", "reject")
+    record_decision(conn, "jobboard:a", "reject")
     assert load_board(conn) == []
 
 
 def test_changing_your_mind_does_not_open_a_second_record(conn):
     from app.core.board_repo import load_board
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme",
                      description_text="Strategy.")])
-    record_decision(conn, "theirstack:a", "pursue")
-    record_decision(conn, "theirstack:a", "later")
-    record_decision(conn, "theirstack:a", "pursue")
+    record_decision(conn, "jobboard:a", "pursue")
+    record_decision(conn, "jobboard:a", "later")
+    record_decision(conn, "jobboard:a", "pursue")
     assert len(load_board(conn)) == 1
 
 
@@ -303,14 +303,14 @@ def test_two_postings_at_one_employer_share_one_pursuit(conn):
     """spec 9.5. Two live records for one employer is how the same person gets
     written to twice in a week."""
     from app.core.board_repo import load_board
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme",
                      description_text="Strategy."),
-                 Job(provider="theirstack", provider_job_id="b",
+                 Job(provider="jobboard", provider_job_id="b",
                      title="Strategy Director", company="Acme",
                      description_text="Strategy.")])
-    record_decision(conn, "theirstack:a", "pursue")
-    record_decision(conn, "theirstack:b", "pursue")
+    record_decision(conn, "jobboard:a", "pursue")
+    record_decision(conn, "jobboard:b", "pursue")
     assert len(load_board(conn)) == 1
 
 
@@ -355,21 +355,21 @@ def test_a_pursued_employer_becomes_a_known_employer(conn):
     the rule table was empty forever rather than only on day one — and "every
     entry is earned" was a design with no way to earn one."""
     from app.main import load_rules
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Meridian Group",
                      description_text="Strategy.")])
     assert load_rules(conn).known_employers == []
 
-    record_decision(conn, "theirstack:a", "pursue")
+    record_decision(conn, "jobboard:a", "pursue")
     assert load_rules(conn).known_employers == ["Meridian Group"]
 
 
 def test_a_rejected_employer_is_not_learned(conn):
     from app.main import load_rules
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme",
                      description_text="Strategy.")])
-    record_decision(conn, "theirstack:a", "reject")
+    record_decision(conn, "jobboard:a", "reject")
     assert load_rules(conn).known_employers == []
 
 
@@ -377,12 +377,12 @@ def test_revising_a_decision_unlearns_the_employer(conn):
     """Derived, never copied: a stored duplicate would keep an employer known
     after the decision that made it known was withdrawn."""
     from app.main import load_rules
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme",
                      description_text="Strategy.")])
-    record_decision(conn, "theirstack:a", "pursue")
+    record_decision(conn, "jobboard:a", "pursue")
     assert load_rules(conn).known_employers == ["Acme"]
-    record_decision(conn, "theirstack:a", "reject")
+    record_decision(conn, "jobboard:a", "reject")
     assert load_rules(conn).known_employers == []
 
 
@@ -398,10 +398,10 @@ def test_a_term_that_would_kill_a_pursued_role_is_refused(conn):
     from app.core.rules import RuleConflictError
     from app.main import load_rules, save_rule_term
 
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Operations", company="Acme",
                      description_text="Strategy.")])
-    record_decision(conn, "theirstack:a", "pursue")
+    record_decision(conn, "jobboard:a", "pursue")
 
     with pytest.raises(RuleConflictError):
         save_rule_term(conn, "unsupported_titles", "operations")
@@ -455,10 +455,10 @@ def test_the_panel_refuses_a_term_that_would_hide_a_pursued_role(conn, qapp_or_s
     """The whole admission guard, reaching a person for the first time."""
     from app.main import load_rules, open_settings
 
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Operations", company="Round Hill Capital",
                      description_text="Strategy.")])
-    record_decision(conn, "theirstack:a", "pursue")
+    record_decision(conn, "jobboard:a", "pursue")
 
     window = open_settings(conn=conn)
     window.rules._fields["unsupported_titles"].setText("operations")
@@ -475,10 +475,10 @@ def test_a_near_duplicate_is_stored_and_shown(conn):
     """`dedup` has always found these. Nothing wrote them down, so nothing
     could ever show them — a flag that is computed and dropped is not a flag."""
     from app.ui.adapter import near_duplicate_notes
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme Hotels",
                      description_text="Strategy."),
-                 Job(provider="theirstack", provider_job_id="b",
+                 Job(provider="jobboard", provider_job_id="b",
                      title="Head of Strategy", company="Acme Hotels",
                      description_text="Strategy, relisted.")])
 
@@ -491,24 +491,24 @@ def test_a_near_duplicate_is_stored_and_shown(conn):
 
 
 def test_the_note_reaches_the_review_row(conn):
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme Hotels",
                      description_text="Strategy."),
-                 Job(provider="theirstack", provider_job_id="b",
+                 Job(provider="jobboard", provider_job_id="b",
                      title="Head of Strategy", company="Acme Hotels",
                      description_text="Strategy, relisted.")])
     rows = {r.job_id: r for r in rows_from_db(conn)}
-    assert rows["theirstack:a"].near_duplicate
-    assert rows["theirstack:b"].near_duplicate
+    assert rows["jobboard:a"].near_duplicate
+    assert rows["jobboard:b"].near_duplicate
 
 
 def test_both_postings_survive(conn):
     """Never merged (spec 6.6): two postings that look like one may be two real
     vacancies, and merging them loses one."""
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme Hotels",
                      description_text="Strategy."),
-                 Job(provider="theirstack", provider_job_id="b",
+                 Job(provider="jobboard", provider_job_id="b",
                      title="Head of Strategy", company="Acme Hotels",
                      description_text="Strategy, relisted.")])
     assert len(rows_from_db(conn)) == 2
@@ -516,7 +516,7 @@ def test_both_postings_survive(conn):
 
 def test_nothing_flagged_is_no_notes(conn):
     from app.ui.adapter import near_duplicate_notes
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme",
                      description_text="Strategy.")])
     assert near_duplicate_notes(conn) == {}
@@ -527,11 +527,11 @@ def reject_all(conn, jobs):
     """Run and reject everything, so the proposer has a shape to find."""
     a_run(conn, jobs)
     for j in jobs:
-        record_decision(conn, f"theirstack:{j.provider_job_id}", "reject")
+        record_decision(conn, f"jobboard:{j.provider_job_id}", "reject")
 
 
 def kier(n, title):
-    return Job(provider="theirstack", provider_job_id=n, title=title,
+    return Job(provider="jobboard", provider_job_id=n, title=title,
                company="Kier", description_text="Strategy.")
 
 
@@ -629,7 +629,7 @@ def test_adoption_is_refused_when_it_would_hide_a_pursued_role(conn):
 
     # Now pursue an engineering role at the same employer.
     a_run(conn, [kier("z", "Site Engineer, Strategy")])
-    record_decision(conn, "theirstack:z", "pursue")
+    record_decision(conn, "jobboard:z", "pursue")
 
     with pytest.raises(RuleConflictError):
         adopt_kill_family(conn, "Kier")
@@ -700,7 +700,7 @@ def test_a_run_prunes_the_rolling_seen_window(conn, monkeypatch):
 
     old = (datetime.now(timezone.utc) - timedelta(days=400)).isoformat(timespec="seconds")
     conn.execute("INSERT INTO seen_jobs(provider, provider_job_id, seen_at) "
-                 "VALUES('theirstack','ancient',?)", (old,))
+                 "VALUES('jobboard','ancient',?)", (old,))
     conn.commit()
     assert conn.execute("SELECT COUNT(*) FROM seen_jobs").fetchone()[0] == 1
 
@@ -757,7 +757,7 @@ def test_drafting_does_not_empty_the_review_window(conn, tmp_path, monkeypatch):
     from app.core.board_repo import create_opportunity
     from app.main import outreach_run
 
-    a_run(conn, [Job(provider="theirstack", provider_job_id="a",
+    a_run(conn, [Job(provider="jobboard", provider_job_id="a",
                      title="Head of Strategy", company="Acme",
                      description_text="Strategy.")])
     assert len(rows_from_db(conn)) == 1
@@ -898,10 +898,10 @@ def test_the_two_row_builders_agree(conn):
     happened or the one they opened this morning."""
     from app.ui.adapter import rows_from_outcome
 
-    jobs = [Job(provider="theirstack", provider_job_id="a",
+    jobs = [Job(provider="jobboard", provider_job_id="a",
                 title="Head of Strategy", company="Acme",
                 description_text="Strategy work."),
-            Job(provider="theirstack", provider_job_id="n",
+            Job(provider="jobboard", provider_job_id="n",
                 title="Night Auditor", company="Acme",
                 description_text="Front desk, overnight.")]
     outcome = a_run(conn, jobs)
@@ -1021,7 +1021,7 @@ def test_the_calibration_sample_is_a_real_pull(conn, monkeypatch):
     # One employer each, and distinct titles: ten roles at one company is a
     # sample the gate now refuses to build, because it teaches one rule ten
     # times over (see `worth_calibrating`).
-    jobs = [Job(provider="theirstack", provider_job_id=str(i),
+    jobs = [Job(provider="jobboard", provider_job_id=str(i),
                 title=f"Head of Strategy {i}", company=f"Employer {i}",
                 description_text="Strategy work.")
             for i in range(CALIBRATION_SAMPLE)]
@@ -1048,7 +1048,7 @@ def test_no_searches_means_no_sample(conn, tmp_path, monkeypatch):
     items = calibration_sample(conn, provider=Stub([]), send=verdicts("strong"))
     assert items == []
     reasons = CalibrationResult(items=items).blocking_reasons()
-    assert "setup problem" in reasons[0]
+    assert "setup step" in reasons[0]
 
 
 def test_a_screened_out_posting_still_reaches_the_gate(conn):
@@ -1058,10 +1058,10 @@ def test_a_screened_out_posting_still_reaches_the_gate(conn):
 
     save_query(conn, "strategy", ["strategy"], countries=["GB"])
     save_rule_term(conn, "strong_terms", "strategy")
-    jobs = [Job(provider="theirstack", provider_job_id="a",
+    jobs = [Job(provider="jobboard", provider_job_id="a",
                 title="Head of Strategy", company="Acme",
                 description_text="Strategy."),
-            Job(provider="theirstack", provider_job_id="n",
+            Job(provider="jobboard", provider_job_id="n",
                 title="Night Auditor", company="Acme",
                 description_text="Front desk.")]
 
@@ -1080,13 +1080,13 @@ def test_a_posting_killed_on_its_title_never_reaches_the_gate(conn):
     save_query(conn, "strategy", ["strategy"], countries=["GB"])
     save_rule_term(conn, "strong_terms", "strategy")
     save_rule_term(conn, "unsupported_titles", "night auditor")
-    jobs = [Job(provider="theirstack", provider_job_id="a",
+    jobs = [Job(provider="jobboard", provider_job_id="a",
                 title="Head of Strategy", company="Acme",
                 description_text="Strategy."),
-            Job(provider="theirstack", provider_job_id="n",
+            Job(provider="jobboard", provider_job_id="n",
                 title="Night Auditor", company="Beta Hotels",
                 description_text="Front desk."),
-            Job(provider="theirstack", provider_job_id="p",
+            Job(provider="jobboard", provider_job_id="p",
                 title="Porter", company="Gamma Hotels",
                 description_text="Luggage.")]
 
@@ -1148,12 +1148,12 @@ def test_the_feed_is_still_preferred_when_present(conn, tmp_path, monkeypatch):
     save_query(conn, "strategy", ["strategy"], countries=["GB"])
     monkeypatch.setattr(main, "alerts_dir", lambda: an_alerts_folder(tmp_path))
 
-    feed_jobs = [Job(provider="theirstack", provider_job_id=f"f{i}",
+    feed_jobs = [Job(provider="jobboard", provider_job_id=f"f{i}",
                      title=f"Head of Strategy {i}", company="Acme",
                      description_text="Strategy.") for i in range(10)]
     items = calibration_sample(conn, provider=Stub(feed_jobs),
                                send=verdicts("strong"))
-    assert all(i.job_key.startswith("theirstack:") for i in items)
+    assert all(i.job_key.startswith("jobboard:") for i in items)
 
 
 def test_a_short_feed_is_topped_up_from_alerts(conn, tmp_path, monkeypatch):
@@ -1167,14 +1167,14 @@ def test_a_short_feed_is_topped_up_from_alerts(conn, tmp_path, monkeypatch):
     save_query(conn, "strategy", ["strategy"], countries=["GB"])
     monkeypatch.setattr(main, "alerts_dir", lambda: an_alerts_folder(tmp_path))
 
-    feed_jobs = [Job(provider="theirstack", provider_job_id=f"f{i}",
+    feed_jobs = [Job(provider="jobboard", provider_job_id=f"f{i}",
                      title=f"Head of Strategy {i}", company="Acme",
                      description_text="Strategy.") for i in range(3)]
     items = calibration_sample(conn, provider=Stub(feed_jobs),
                                send=verdicts("strong"))
     assert len(items) == 10
     providers = {i.job_key.split(":")[0] for i in items}
-    assert providers == {"theirstack", "alert-email"}
+    assert providers == {"jobboard", "alert-email"}
 
 
 def test_no_feed_and_no_alerts_is_still_a_named_setup_failure(conn, tmp_path, monkeypatch):
@@ -1186,13 +1186,13 @@ def test_no_feed_and_no_alerts_is_still_a_named_setup_failure(conn, tmp_path, mo
     monkeypatch.setattr(main, "alerts_dir", lambda: tmp_path / "nothing-here")
     items = calibration_sample(conn)
     assert items == []
-    assert "setup problem" in CalibrationResult(items=items).blocking_reasons()[0]
+    assert "setup step" in CalibrationResult(items=items).blocking_reasons()[0]
 
 
-def test_an_unbuildable_feed_says_why_instead_of_reporting_a_quiet_market(
+def test_no_alert_folder_says_why_instead_of_reporting_a_quiet_market(
         conn, tmp_path, monkeypatch):
     """The refusal used to be swallowed at the `except`, so a user who had
-    subscribed to nothing was told there were "not enough live postings to
+    chosen no alert folder was told there were "not enough live postings to
     calibrate against" — a description of an empty market."""
     import app.main as main
     from app.main import NotConfigured, calibration_sample, save_query
@@ -1200,15 +1200,15 @@ def test_an_unbuildable_feed_says_why_instead_of_reporting_a_quiet_market(
 
     monkeypatch.setattr(main, "alerts_dir", lambda: tmp_path / "nothing-here")
     monkeypatch.setattr(main, "build_provider", lambda c: (_ for _ in ()).throw(
-        NotConfigured("No licence key yet, so there is no job feed to read.")))
+        NotConfigured("No job-alert folder is chosen yet.")))
     save_query(conn, "strategy", ["strategy"], countries=["GB"])
 
     items = calibration_sample(conn)
     assert items == []
-    assert "No licence key yet" in items.no_feed
+    assert "No job-alert folder" in items.no_feed
     reasons = CalibrationResult(items=items,
                                 no_feed=items.no_feed).blocking_reasons()
-    assert "no subscription or access code" in reasons[0]
+    assert "No job-alert folder is chosen yet." in reasons[0]
 
 
 def test_a_reachable_feed_that_simply_found_nothing_carries_no_cause(

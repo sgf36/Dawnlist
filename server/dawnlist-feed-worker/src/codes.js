@@ -18,7 +18,7 @@
  * truth that drifts the first time an increment succeeds and the matching
  * insert does not.
  */
-import { PLANS, capsFor, defaultCodeExpiry, hasExpired, licenceExpiry } from './plans.js';
+import { PLANS, planKeyFor, defaultCodeExpiry, hasExpired, licenceExpiry } from './plans.js';
 import { licenceEmail, localeFor, sendEmail } from './email.js';
 import { parseJsonObject } from './body.js';
 import { compEligible } from './apple.js';
@@ -60,7 +60,7 @@ export function normalise(code) {
 /**
  * A licence key as an admin listing shows it: the last four characters.
  *
- * A licence key is the whole credential — the feed and the admin console
+ * A licence key is the whole credential — the app and the admin console
  * authorise on nothing else — so a listing that printed keys in full made
  * every screenshot, pasted log and shared terminal of the console a leak.
  * Four characters are enough to tell rows apart when talking to a customer.
@@ -162,11 +162,10 @@ export async function handleRedeem(request, env, newLicenceKey) {
   if (!row || row.revoked || hasExpired(row.expires_at)) return refuse();
 
   const licenceKey = newLicenceKey();
-  // The caps the CODE carries. Without this a redeemed code took the Worker's
-  // 700/day default, so a code meant as a short trial was indistinguishable
-  // from a paid subscription in the only place that decides what a licence can
-  // actually do — and a card-free trial could not be offered at all.
-  const caps = capsFor(row.plan || 'standard');
+  // The plan the CODE carries, which also decides whether the licence lapses
+  // (a trial does). Without it a code meant as a short trial would be
+  // indistinguishable from a paid subscription.
+  const planKey = planKeyFor(row.plan || 'standard');
 
   // The use limit is checked and spent in ONE transaction. It used to be a
   // count, then three inserts, so parallel redemptions of a single-use code
@@ -183,14 +182,11 @@ export async function handleRedeem(request, env, newLicenceKey) {
               < (SELECT max_uses FROM codes WHERE code = ?1 AND revoked = 0)`
     ).bind(row.code, licenceKey),
     env.DB.prepare(
-      `INSERT INTO licences (licence_key, tier, status, plan,
-                             max_postings_per_day, max_refreshes_per_day,
-                             max_saved_queries, expires_at)
-       SELECT ?1, ?2, 'active', ?3, ?4, ?5, ?6, ?7
+      `INSERT INTO licences (licence_key, tier, status, plan, expires_at)
+       SELECT ?1, ?2, 'active', ?3, ?4
         WHERE EXISTS (SELECT 1 FROM redemptions WHERE licence_key = ?1)`
     ).bind(licenceKey, row.role === 'admin' ? 'managed' : row.role,
-           caps.plan, caps.max_postings_per_day, caps.max_refreshes_per_day,
-           caps.max_saved_queries, licenceExpiry(caps.plan, row.role)),
+           planKey, licenceExpiry(planKey, row.role)),
     env.DB.prepare(
       `INSERT INTO licence_roles (licence_key, role, from_code)
        SELECT ?1, ?2, ?3
@@ -468,9 +464,7 @@ async function routeAdmin(request, env, auth, path, audit) {
   if (path === '/admin/licences' && request.method === 'GET') {
     const { results } = await env.DB.prepare(
       `SELECT l.licence_key, l.tier, l.status, l.created_at,
-              r.role, r.from_code,
-              (SELECT COALESCE(SUM(postings), 0) FROM usage_daily u
-                WHERE u.licence_key = l.licence_key) AS postings_total
+              r.role, r.from_code
          FROM licences l
          LEFT JOIN licence_roles r ON r.licence_key = l.licence_key
         ORDER BY l.created_at DESC LIMIT 200`
@@ -774,8 +768,6 @@ async function routeAdmin(request, env, auth, path, audit) {
       return { ok: r.ok, status: r.status };
     });
 
-    out.theirstack = { ok: Boolean(env.THEIRSTACK_API_KEY), checked: false,
-                       note: 'not called — a feed request costs a credit' };
     out.paddle_webhook_secret = { ok: Boolean(env.PADDLE_WEBHOOK_SECRET),
                                   checked: false,
                                   note: 'only a signed delivery can prove it' };
@@ -805,7 +797,7 @@ async function routeAdmin(request, env, auth, path, audit) {
     }
 
     const row = await env.DB.prepare(
-      `SELECT licence_key, status, plan, max_postings_per_day
+      `SELECT licence_key, status, plan
          FROM licences WHERE licence_key = ?1`
     ).bind(target).first();
     if (!row) return json({ error: 'unknown_licence' }, 404);
@@ -819,7 +811,6 @@ async function routeAdmin(request, env, auth, path, audit) {
 
     const mail = licenceEmail({
       licenceKey: row.licence_key,
-      postingsPerDay: row.max_postings_per_day,
       lang: localeFor(body.lang),
     });
     const sent = await sendEmail(env, { to, ...mail });

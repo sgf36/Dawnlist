@@ -37,60 +37,6 @@ def _ms(monkeypatch, result, cache=None):
 
 # -- the feed ------------------------------------------------------------------
 
-def test_a_store_subscriber_gets_the_feed(store_iap, monkeypatch):
-    from app.main import build_provider
-
-    _ms(monkeypatch, AppleExchange("licence", licence_key="DAWN-MS"))
-    assert build_provider(conn=None)._licence == "DAWN-MS"
-
-
-def test_a_code_or_paddle_licence_still_works_on_the_store_build(monkeypatch):
-    """Microsoft permits third-party commerce, so unlike the Mac this build
-    honours any Dawnlist licence first — matching `_check_ms_store`."""
-    from app.main import build_provider
-
-    monkeypatch.setattr("app.core.build_variant.variant", lambda: "store_iap")
-    monkeypatch.setattr("app.core.entitlement.stored_licence", lambda: "DAWN-CODE")
-
-    def explode(*a, **k):
-        raise AssertionError("a licence in hand needs no Store round trip")
-
-    monkeypatch.setattr("app.core.entitlement.ms_exchange_and_cache", explode)
-    assert build_provider(conn=None)._licence == "DAWN-CODE"
-
-
-def test_an_unreachable_store_runs_on_the_last_licence(store_iap, monkeypatch):
-    from app.main import build_provider
-
-    _ms(monkeypatch, AppleExchange("unreachable"), cache={"licence_key": "DAWN-LAST"})
-    assert build_provider(conn=None)._licence == "DAWN-LAST"
-
-
-@pytest.mark.parametrize("outcome,key", [
-    ("none", "entitlement.ms_not_subscribed"),
-    ("refused", "entitlement.ms_lapsed"),
-    ("unreachable", "entitlement.ms_unreachable"),
-])
-def test_no_feed_says_the_store_thing_never_the_licence_key_thing(
-        store_iap, monkeypatch, outcome, key):
-    from app.i18n import tr
-    from app.main import NotConfigured, build_provider
-
-    _ms(monkeypatch, AppleExchange(outcome))
-    with pytest.raises(NotConfigured) as e:
-        build_provider(conn=None)
-    assert str(e.value) == tr(key)
-    assert "licence key" not in str(e.value).lower()
-
-
-def test_a_refusal_is_never_softened_by_a_kept_store_licence(store_iap, monkeypatch):
-    from app.main import NotConfigured, build_provider
-
-    _ms(monkeypatch, AppleExchange("refused"), cache={"licence_key": "DAWN-OLD"})
-    with pytest.raises(NotConfigured):
-        build_provider(conn=None)
-
-
 # -- setup, menu, sign-in -------------------------------------------------------
 
 def test_setup_offers_the_store_purchase(monkeypatch, qapp):

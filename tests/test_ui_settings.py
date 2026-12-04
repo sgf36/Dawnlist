@@ -798,12 +798,13 @@ def test_a_search_can_be_switched_on(qapp):
     panel.close()
 
 
-def test_switching_says_what_it_will_cost_you(qapp):
-    """Silence would leave the user unsure whether it now costs money."""
+def test_switching_on_says_what_to_do_next(qapp):
+    """A search only finds anything once it is a job alert on a board, so
+    switching it on has to say so."""
     panel = searches_panel(qapp, [("asset management", ["asset manager"], [], False)])
     panel.listing.setCurrentRow(0)
     panel.toggle()
-    assert "swept in each daily run" in panel.result.text()
+    assert "job alert" in panel.result.text()
     panel.close()
 
 
@@ -929,17 +930,3 @@ def test_the_terms_are_reachable_and_open(qapp):
     w.close()
 
 
-def test_the_notice_states_the_restrictions_it_has_to_pass_on(qapp):
-    """The feed licence requires downstream recipients to be bound by terms at
-    least as restrictive as its own. The app cannot bind anyone — acceptance
-    happens at purchase — but the substance has to be findable afterwards by
-    someone who already agreed to it."""
-    from PySide6.QtWidgets import QLabel
-    w = SettingsWindow(variant="direct")
-    body = [l for l in w.findChildren(QLabel)
-            if l.objectName() == "stepBody" and "licensed" in l.text().lower()]
-    assert body, "no explanation of where the postings come from"
-    text = body[0].text().lower()
-    for restriction in ("redistribute", "resell", "competing"):
-        assert restriction in text, f"the notice does not mention {restriction}"
-    w.close()

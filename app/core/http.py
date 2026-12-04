@@ -10,8 +10,8 @@ neither Dawnlist nor Cloudflare.
 It was fixed by adding a header at the call site. That fix did not hold, and
 could not have:
 
-  * `managed.py` was fixed on the day;
-  * `theirstack.py` was found still sending the default on 2026-09-09;
+  * the job-feed client of the time was fixed on the day, and a second one
+    was found still sending the default on 2026-09-09;
   * `entitlement.py` was found sending the default the same afternoon — in
     THREE places, and each one is a whole feature:
 
@@ -26,7 +26,7 @@ A 403 is not a neutral failure here. `licence_details` reads 401 and 403 as
 the grace period, deliberately, so a revoked licence cannot keep working for a
 fortnight. So a paying customer would have been told, in plain words, that
 their key was not accepted; a reviewer's code would have been refused; and the
-Mac build would have reached no feed at all.
+Mac build would have been refused at every run.
 
 None of it could be seen from inside the project. The suite injects the
 transport, so the real request was never made; the manual checks used `curl`,

@@ -21,12 +21,12 @@ def conn(tmp_path):
 
 
 def job(jid, title="Head of Strategy", company="Acme", desc="A strategy role."):
-    return Job(provider="theirstack", provider_job_id=jid, title=title,
+    return Job(provider="jobboard", provider_job_id=jid, title=title,
                company=company, description_text=desc, url=f"https://ats/{jid}")
 
 
 class Stub(FeedProvider):
-    name = "theirstack"
+    name = "jobboard"
 
     def __init__(self, results):
         self.results = results
@@ -94,7 +94,7 @@ def test_a_downgrade_reaches_the_user(conn):
     desc = "Must have a minimum of 10 years' experience. Strategy role."
 
     def hallucinating(_r):
-        return {"verdicts": [{"job_ref": "theirstack:a", "bucket": "rejected",
+        return {"verdicts": [{"job_ref": "jobboard:a", "bucket": "rejected",
                               "reason": "needs an MBA",
                               "disqualifying_quote": "must hold an MBA",
                               "requirement_checked": True}]}
@@ -130,7 +130,7 @@ def test_a_fetch_failure_outranks_an_assessment_gap(conn):
 def test_a_decision_is_persisted(conn):
     out = run(conn, [job("a")])
     persist(conn, out)
-    record_decision(conn, "theirstack:a", "pursue")
+    record_decision(conn, "jobboard:a", "pursue")
     row = conn.execute("SELECT kind FROM decisions").fetchone()
     assert row["kind"] == "pursue"
 
@@ -138,8 +138,8 @@ def test_a_decision_is_persisted(conn):
 def test_a_decision_can_be_revised(conn):
     out = run(conn, [job("a")])
     persist(conn, out)
-    record_decision(conn, "theirstack:a", "later")
-    record_decision(conn, "theirstack:a", "pursue")
+    record_decision(conn, "jobboard:a", "later")
+    record_decision(conn, "jobboard:a", "pursue")
     rows = conn.execute("SELECT kind FROM decisions").fetchall()
     assert len(rows) == 1 and rows[0]["kind"] == "pursue"
 
@@ -148,25 +148,25 @@ def test_an_unknown_decision_is_refused(conn):
     out = run(conn, [job("a")])
     persist(conn, out)
     with pytest.raises(ValueError, match="unknown decision"):
-        record_decision(conn, "theirstack:a", "maybe")
+        record_decision(conn, "jobboard:a", "maybe")
 
 
 def test_deciding_on_an_unpersisted_job_is_a_loud_error(conn):
     with pytest.raises(LookupError, match="persist the run first"):
-        record_decision(conn, "theirstack:ghost", "pursue")
+        record_decision(conn, "jobboard:ghost", "pursue")
 
 
 def test_rejections_compound_into_the_next_runs_gate(conn):
     """Each rejection is a posting never assessed again - that is the saving."""
     out = run(conn, [job("a"), job("b", title="Strategy Lead")])
     persist(conn, out)
-    record_decision(conn, "theirstack:a", "reject")
-    record_decision(conn, "theirstack:b", "pursue")
-    assert rejected_keys(conn) == {("theirstack", "a")}
+    record_decision(conn, "jobboard:a", "reject")
+    record_decision(conn, "jobboard:b", "pursue")
+    assert rejected_keys(conn) == {("jobboard", "a")}
 
 
 def test_job_id_round_trips():
-    assert split_job_id("theirstack:abc-123") == ("theirstack", "abc-123")
+    assert split_job_id("jobboard:abc-123") == ("jobboard", "abc-123")
 
 
 # -- the whole loop ---------------------------------------------------------

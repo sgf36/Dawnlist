@@ -21,12 +21,12 @@ def conn(tmp_path):
 
 def job(jid, title="Head of Strategy", company="Acme", desc="A strategy role.",
         posted=None):
-    return Job(provider="theirstack", provider_job_id=jid, title=title,
+    return Job(provider="jobboard", provider_job_id=jid, title=title,
                company=company, description_text=desc, posted_at=posted)
 
 
 class StubProvider(FeedProvider):
-    name = "theirstack"
+    name = "jobboard"
 
     def __init__(self, results):
         self.results = results
@@ -109,7 +109,7 @@ def test_screened_out_rows_are_counted_and_kept(conn):
 
 def test_permanent_rejects_are_gated_before_the_model(conn):
     provider = StubProvider({"strategy": ok([job("a"), job("b")])})
-    gate = permanent_reject_gate({("theirstack", "a")})
+    gate = permanent_reject_gate({("jobboard", "a")})
     out = run_morning(conn, provider, [Q], RULES, fit_brief="b", factsheet="f",
                       send=strong_send, gates=[gate])
     assert out.funnel()["gated_out"] == 1
@@ -146,7 +146,7 @@ def test_an_unread_posting_makes_the_run_incomplete(conn):
     provider = StubProvider({"strategy": ok([job("a"), job("b")])})
 
     def skips_one(_request):
-        return {"verdicts": [{"job_ref": "theirstack:a", "bucket": "strong", "reason": "x",
+        return {"verdicts": [{"job_ref": "jobboard:a", "bucket": "strong", "reason": "x",
                               "disqualifying_quote": None,
                               "requirement_checked": True}]}
 
@@ -161,7 +161,7 @@ def test_a_crash_mid_run_still_records_the_run_as_failed(conn):
     provider = StubProvider({"strategy": ok([job("a")])})
 
     class Boom(FeedProvider):
-        name = "theirstack"
+        name = "jobboard"
 
         def search(self, q):
             raise RuntimeError("network gone")
@@ -181,7 +181,7 @@ def test_persist_writes_verdicts_and_marks_downgrades(conn):
     provider = StubProvider({"strategy": ok([job("a", desc=desc + " Strategy role.")])})
 
     def hallucinating(_r):
-        return {"verdicts": [{"job_ref": "theirstack:a", "bucket": "rejected",
+        return {"verdicts": [{"job_ref": "jobboard:a", "bucket": "rejected",
                               "reason": "needs an MBA",
                               "disqualifying_quote": "must hold an MBA",
                               "requirement_checked": True}]}
@@ -220,87 +220,12 @@ def test_a_run_output_written_but_not_registered_is_caught(conn, tmp_path):
     assert db.orphan_outputs(conn, out_dir) == [stranded]
 
 
-def test_budget_balancer_divides_equally(conn):
-    """Each query gets an equal share of the plan's remaining budget."""
-    call_log = []
-
-    class BudgetProvider(FeedProvider):
-        name = "theirstack"
-
-        def search(self, query):
-            call_log.append((query.label, query.max_results))
-            return FetchResult(jobs=[job(f"{query.label}-1")],
-                               pages_fetched=1, exhausted=True,
-                               credits_estimate=1)
-
-        def credits_used(self):
-            return 0
-
-        def plan(self):
-            from app.feed.managed import PlanStatus
-            return PlanStatus(plan="test", plan_assigned=True, tier="t",
-                              postings_per_day=100, postings_used=0,
-                              postings_remaining=100, refreshes_per_day=10,
-                              refreshes_used=0)
-
-    qs = [SearchQuery(label="alpha", titles=["alpha"]),
-          SearchQuery(label="beta", titles=["beta"])]
-    rules = RuleTable(strong_terms=["alpha", "beta"])
-    out = run_morning(conn, BudgetProvider(), qs, rules,
-                      fit_brief="b", factsheet="f", send=strong_send)
-    assert out.complete
-    # 100 remaining / 2 queries = 50 each
-    assert call_log == [("alpha", 50), ("beta", 50)]
-
-
-def test_budget_balancer_redistributes_surplus(conn):
-    """A query returning fewer than its share releases surplus to hungry ones."""
-    call_log = []
-
-    class RedistributeProvider(FeedProvider):
-        name = "theirstack"
-
-        def search(self, query):
-            call_log.append((query.label, query.max_results))
-            if query.label == "small":
-                return FetchResult(jobs=[job("s1")], pages_fetched=1,
-                                   exhausted=True, credits_estimate=1)
-            # "big" has more available than its share
-            n = query.max_results
-            jobs = [job(f"b{i}") for i in range(n)]
-            return FetchResult(jobs=jobs, pages_fetched=1, exhausted=False,
-                               credits_estimate=n, matched=200,
-                               not_fetched=200 - n)
-
-        def credits_used(self):
-            return 0
-
-        def plan(self):
-            from app.feed.managed import PlanStatus
-            return PlanStatus(plan="test", plan_assigned=True, tier="t",
-                              postings_per_day=100, postings_used=0,
-                              postings_remaining=100, refreshes_per_day=10,
-                              refreshes_used=0)
-
-    qs = [SearchQuery(label="small", titles=["strategy"]),
-          SearchQuery(label="big", titles=["strategy"])]
-    rules = RuleTable(strong_terms=["strategy"])
-    out = run_morning(conn, RedistributeProvider(), qs, rules,
-                      fit_brief="b", factsheet="f", send=strong_send)
-    # Pass 1: 100/2 = 50 each. "small" returns 1 → surplus = 49.
-    # Pass 2: "big" gets 49 more.
-    assert call_log[0] == ("small", 50)
-    assert call_log[1] == ("big", 50)
-    assert len(call_log) == 3, "a second pass should fetch more for 'big'"
-    assert call_log[2] == ("big", 49)
-
-
 def test_budget_balancer_falls_back_without_plan(conn):
     """Without a plan() method the budget is the sum of query defaults."""
     call_log = []
 
     class NoPlanProvider(FeedProvider):
-        name = "theirstack"
+        name = "jobboard"
 
         def search(self, query):
             call_log.append((query.label, query.max_results))
@@ -371,19 +296,10 @@ def test_an_oversize_query_advances_and_is_named_to_narrow(conn):
     assert "strategy" in out.marks
     assert out.unfetched == {"strategy": 249}
     assert out.funnel()["not_fetched"] == 249
-    assert any("strategy" in e and "narrow" in e for e in out.fetch_errors)
+    from app.i18n import tr
+    assert any("strategy" in e and tr("funnel.narrow_search") in e
+               for e in out.fetch_errors)
     assert not out.complete, "a search read only in part is still said to be"
-
-
-def test_a_capped_query_keeps_its_mark(conn):
-    """The plan's ceiling stopped it, not the search. Tomorrow's allowance
-    reads the rest; advancing would have skipped it for good."""
-    capped = FetchResult(jobs=[job("a")], pages_fetched=1, exhausted=False,
-                         matched=80, not_fetched=79, capped=True)
-    out = run_morning(conn, StubProvider({"strategy": capped}), [Q], RULES,
-                      fit_brief="b", factsheet="f", send=strong_send)
-    assert "strategy" not in out.marks
-    assert out.unfetched == {}, "a cap is not a search to narrow"
 
 
 def test_the_mark_is_when_that_querys_fetch_began(conn):
@@ -397,7 +313,7 @@ def test_the_mark_is_when_that_querys_fetch_began(conn):
         t[0] = t[0].replace(minute=t[0].minute + minutes)
 
     class Slow(FeedProvider):
-        name = "theirstack"
+        name = "jobboard"
 
         def search(self, query):
             later(5)                   # each fetch takes a while
@@ -430,7 +346,7 @@ def test_fed_postings_keep_their_salary_date_place_and_tags(conn):
     import json
     from dataclasses import replace
 
-    rich = Job(provider="theirstack", provider_job_id="r1",
+    rich = Job(provider="jobboard", provider_job_id="r1",
                title="Head of Strategy", company="Acme",
                description_text="A strategy role.",
                locations=("London", "Greater London"),
@@ -523,7 +439,7 @@ def test_a_resumed_run_does_not_pay_the_model_twice(conn):
                 already_judged=judged_refs(conn))
     refs = re.findall(r'ref="([^"]+)"',
                       "".join(r["messages"][0]["content"] for r in sent))
-    assert sorted(refs) == [f"theirstack:s{i}" for i in range(25, 30)]
+    assert sorted(refs) == [f"jobboard:s{i}" for i in range(25, 30)]
 
 
 def test_a_re_read_that_changes_the_verdict_replaces_the_stored_one(conn):
@@ -580,7 +496,7 @@ def test_only_unjudged_undecided_likely_postings_are_queued_again(conn):
     still need one — never a decided, judged, screened-out or emptied one."""
     from app.core.pipeline import unassessed_likely
 
-    left = Job(provider="theirstack", provider_job_id="left",
+    left = Job(provider="jobboard", provider_job_id="left",
                title="Head of Strategy", company="Acme",
                description_text="A strategy role.", salary="£90,000",
                posted_at=date(2026, 9, 1), locations=("London",),
@@ -591,7 +507,7 @@ def test_only_unjudged_undecided_likely_postings_are_queued_again(conn):
     def judges_one(request):
         payload = strong_send(request)
         payload["verdicts"] = [v for v in payload["verdicts"]
-                               if v["job_ref"] == "theirstack:judged"]
+                               if v["job_ref"] == "jobboard:judged"]
         return payload
 
     run_morning(conn, StubProvider({"strategy": ok(jobs)}), [Q], RULES,

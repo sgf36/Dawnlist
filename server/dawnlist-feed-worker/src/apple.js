@@ -4,7 +4,7 @@
  * THE ROUTE DID NOT EXIST. The Mac App Store build posted its receipt here and
  * the router answered 404, which the client's `except Exception: return None`
  * turned into "the App Store could not confirm an active subscription". Every
- * Mac subscriber would have paid and reached no feed, told that they had not.
+ * Mac subscriber would have paid and been refused, told that they had not.
  *
  * TWO REQUEST SHAPES, AND BOTH ARE LOAD-BEARING
  * ---------------------------------------------
@@ -22,7 +22,7 @@
  *
  * Both end in `settle()`, so one original transaction id maps to exactly one
  * licence whichever shape asked: a customer who updates the app keeps the same
- * licence, its usage history and its caps.
+ * licence and its history.
  *
  * SANDBOX IS NOT A TEST-ONLY CONCERN. App Review buys with sandbox accounts
  * against the production build, so production is asked first and sandbox on
@@ -35,7 +35,7 @@
  * are not subscribed.
  */
 import { newLicenceKey } from './paddle.js';
-import { capsFor } from './plans.js';
+import { planKeyFor } from './plans.js';
 
 const SERVER_API = {
   Production: 'https://api.storekit.itunes.apple.com',
@@ -297,16 +297,12 @@ export async function settle(env, { originalTransactionId, entitled, status, exp
     'SELECT licence_key FROM apple_transactions WHERE original_transaction_id = ?1'
   ).bind(id).first();
 
-  const caps = capsFor('standard');
   await env.DB.prepare(
-    `INSERT INTO licences (licence_key, tier, status, plan,
-                           max_postings_per_day, max_refreshes_per_day,
-                           max_saved_queries, expires_at)
-     VALUES (?1, 'managed', 'active', ?2, ?3, ?4, ?5, ?6)
+    `INSERT INTO licences (licence_key, tier, status, plan, expires_at)
+     VALUES (?1, 'managed', 'active', ?2, ?3)
      ON CONFLICT(licence_key) DO UPDATE SET
        status = 'active', expires_at = excluded.expires_at`
-  ).bind(licenceKey, caps.plan, caps.max_postings_per_day,
-         caps.max_refreshes_per_day, caps.max_saved_queries, expiresAt).run();
+  ).bind(licenceKey, planKeyFor('standard'), expiresAt).run();
 
   // The id goes back so a build that asked with a receipt can ask with the
   // id from then on, and stop depending on the deprecated receipt endpoint.

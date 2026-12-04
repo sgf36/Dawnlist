@@ -22,7 +22,7 @@ from app.intelligence.assess import assess, enforce_quote_rule
 
 
 def _job(jid, title, company, description, **kw):
-    return Job(provider="theirstack", provider_job_id=jid, title=title,
+    return Job(provider="jobboard", provider_job_id=jid, title=title,
                company=company, description_text=description, url="", **kw)
 
 
@@ -45,7 +45,7 @@ BROOKFIELD = _job(
 
 def test_01_strong_verdict_on_a_genuine_fit_stands():
     report = assess([BROOKFIELD], "brief", "facts",
-                    send=_send_verdict("theirstack:1", "strong",
+                    send=_send_verdict("jobboard:1", "strong",
                                       "hospitality asset management, London"))
     assert report.verdicts[0].bucket == "strong"
     assert report.verdicts[0].downgraded_from is None
@@ -323,11 +323,11 @@ def test_17_downgraded_rejection_gets_retried():
     def send(request):
         calls.append(request)
         if len(calls) == 1:
-            return {"verdicts": [{"job_ref": "theirstack:17",
+            return {"verdicts": [{"job_ref": "jobboard:17",
                                   "bucket": "rejected", "reason": "",
                                   "disqualifying_quote": "NEBOSH qualification essential",
                                   "requirement_checked": True}]}
-        return {"verdicts": [{"job_ref": "theirstack:17",
+        return {"verdicts": [{"job_ref": "jobboard:17",
                               "bucket": "rejected",
                               "reason": "requires NEBOSH, a specialist H&S credential",
                               "disqualifying_quote": "NEBOSH qualification essential",
@@ -352,7 +352,7 @@ def test_18_strong_on_truncated_gets_reread():
 
     def send(request):
         calls.append(request)
-        return {"verdicts": [{"job_ref": "theirstack:18", "bucket": "strong",
+        return {"verdicts": [{"job_ref": "jobboard:18", "bucket": "strong",
                               "reason": "luxury hotel operations",
                               "disqualifying_quote": None,
                               "requirement_checked": True}]}

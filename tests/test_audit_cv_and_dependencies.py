@@ -120,7 +120,7 @@ def test_no_cv_is_its_own_refusal_and_says_what_to_do(tmp_path, monkeypatch):
     save_document(conn, "factsheet", "Senior Analyst at a firm, 2019-2024.")
     monkeypatch.setattr(main, "cv_dir", lambda: tmp_path / "empty")
     with pytest.raises(main.NoCVs) as caught:
-        main.apply_run(conn, "theirstack:1")
+        main.apply_run(conn, "jobboard:1")
     assert str(caught.value) == tr("refusal.no_cv")
     assert str(tmp_path) not in str(caught.value), "never a hidden app-data path"
 

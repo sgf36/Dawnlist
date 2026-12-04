@@ -171,7 +171,7 @@ def cross_provider_merge(
 
 
 #: Word-set similarity above which two descriptions are the same text. Measured
-#: 2026-09-30 on real TheirStack/LinkedIn pairs of one role: 0.83, 0.84, 0.97.
+#: 2026-09-30 on real pairs of one role from two job sources: 0.83, 0.84, 0.97.
 SAME_TEXT = 0.70
 
 _WORD = re.compile(r"[a-z0-9]{3,}")

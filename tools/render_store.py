@@ -42,7 +42,7 @@ CAPTIONS = {
     "04-understood": "It reads your CVs and shows you what it understood",
     "05-calibration": "It learns your judgement before it runs",
     "06-rules": "Screening you control, and it refuses a rule that would hide a real role",
-    "07-settings": "Search types, description keywords, CSV import and a test-connection button",
+    "07-settings": "Choose the folder your job alerts arrive in — read-only",
 }
 
 
@@ -116,6 +116,12 @@ def main() -> int:
     if args.locale != "en":
         OUT = OUT / args.locale
 
+    # No screenshot may show anything from the developer's own keyring: the
+    # Settings screens print a stored key's first and last characters.
+    import keyring
+    from keyring.backends.null import Keyring as NullKeyring
+    keyring.set_keyring(NullKeyring())
+
     app = QApplication(sys.argv)
 
     global SIZE
@@ -167,10 +173,9 @@ def main() -> int:
     from render_rules import build_rules
     written.append(save(paint(build_rules()), "06-rules"))
 
-    # 7. Settings → Searches, showing 1.1.6 features: search types, keywords,
-    #    last-run dates, CSV import/export, guide export, test connection.
-    from render_searches import build_searches
-    written.append(save(paint(build_searches(size=SIZE)), "07-settings"))
+    # 7. Settings → the email account and the job-alert folder it reads (2.0).
+    from render_alerts import build_alerts
+    written.append(save(paint(build_alerts(size=SIZE)), "07-settings"))
 
     (OUT / "CAPTIONS.md").write_text(
         "# Store screenshot captions\n\n"

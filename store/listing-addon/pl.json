@@ -1,4 +1,4 @@
 {
   "name": "Subskrypcja miesięczna Dawnlist",
-  "description": "Wymaga własnego klucza API Anthropic. Odnawia się co miesiąc do czasu anulowania. Odblokowuje na miesiąc codzienne oferty pracy, oceny ogłoszeń i szkice wiadomości w Dawnlist."
+  "description": "Wymaga własnego klucza API Anthropic. Odnawia się co miesiąc do czasu anulowania. Odblokowuje na miesiąc codzienne uruchomienia Dawnlist: czytanie Twoich alertów o pracy, ocenianie ogłoszeń względem briefu i pisanie szkiców wiadomości."
 }

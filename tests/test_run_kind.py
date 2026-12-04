@@ -183,7 +183,7 @@ def test_a_first_launch_after_setup_is_not_an_empty_window(conn):
     calibration = add(conn, swept=1, kind=db.CALIBRATION)
     conn.execute(
         "INSERT INTO jobs(provider, provider_job_id, title, company, "
-        "first_seen_run, screen_verdict) VALUES('theirstack','c1','Head of "
+        "first_seen_run, screen_verdict) VALUES('jobboard','c1','Head of "
         "Strategy','Acme',?,'likely')", (calibration,))
     job_row = conn.execute("SELECT id FROM jobs").fetchone()[0]
     conn.execute(
@@ -204,7 +204,7 @@ def test_a_posting_the_user_already_ruled_on_stays_gone(conn):
     calibration = add(conn, swept=1, kind=db.CALIBRATION)
     conn.execute(
         "INSERT INTO jobs(provider, provider_job_id, title, company, "
-        "first_seen_run, screen_verdict) VALUES('theirstack','c1','Head of "
+        "first_seen_run, screen_verdict) VALUES('jobboard','c1','Head of "
         "Strategy','Acme',?,'likely')", (calibration,))
     job_row = conn.execute("SELECT id FROM jobs").fetchone()[0]
     conn.execute(

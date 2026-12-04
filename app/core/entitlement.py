@@ -1,6 +1,7 @@
 """Is this copy of Dawnlist paid for?
 
-**Dawnlist is a $79/month SUBSCRIPTION**, and where it is bought depends
+**Dawnlist is a monthly SUBSCRIPTION** ($9.99 US / £9.99 UK since 2.0 on
+2026-12-04, when the bought job feed went; $79 before), and where it is bought depends
 entirely on which store's rules apply. Decided by Spencer on 2026-09-08; this
 supersedes both the build handoff's Part 7 and the one-time-purchase model
 that stood here until that date.

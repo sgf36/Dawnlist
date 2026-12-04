@@ -12,7 +12,7 @@ from app.feed.models import Job, name_key
 
 
 def job(title, company="Acme Hotels", description="", **kw):
-    return Job(provider="theirstack", provider_job_id=kw.pop("jid", "1"),
+    return Job(provider="jobboard", provider_job_id=kw.pop("jid", "1"),
                title=title, company=company, description_text=description, **kw)
 
 

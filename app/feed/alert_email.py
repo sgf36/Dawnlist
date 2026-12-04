@@ -259,6 +259,31 @@ def _body_of(message) -> tuple[str, str]:
     return body_html, body_text
 
 
+def parse_message(message, *, source: str = "") -> list[Job]:
+    """Postings in one already-read email message. Never raises.
+
+    The shared core of a dragged `.eml`, an `.mbox` and a message read from the
+    user's job-alert folder, so the three can never disagree about what a
+    digest contains or what id a posting gets.
+    """
+    try:
+        body_html, _ = _body_of(message)
+    except Exception:  # noqa: BLE001 - a malformed message is no postings
+        return []
+    if not source:
+        source = str(message.get("From", "") or message.get("Subject", ""))
+    return parse_html(body_html or "", source=source)
+
+
+def parse_bytes(raw: bytes, *, source: str = "") -> list[Job]:
+    """Postings in one raw RFC 822 message, as IMAP returns it."""
+    try:
+        message = email.message_from_bytes(raw, policy=email.policy.default)
+    except Exception:  # noqa: BLE001
+        return []
+    return parse_message(message, source=source)
+
+
 def parse_eml(path: Path) -> ParsedAlert:
     """Parse one saved email. A failure is reported, never raised."""
     path = Path(path)
@@ -308,8 +333,7 @@ def parse_many(paths: list[Path]) -> tuple[list[Job], list[str]]:
         if path.suffix.lower() == ".mbox":
             try:
                 for message in mailbox.mbox(str(path)):
-                    body_html, _ = _body_of(message)
-                    for job in parse_html(body_html or "", source=path.name):
+                    for job in parse_message(message, source=path.name):
                         if job.dedup_key not in seen:
                             seen.add(job.dedup_key)
                             jobs.append(job)

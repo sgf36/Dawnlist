@@ -288,14 +288,14 @@ class DropZone(QFrame):
 
     files_dropped = Signal(list)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, hint: str | None = None):
         super().__init__(parent)
         self.setObjectName("dropZone")
         self.setAcceptDrops(True)
         self.setMinimumHeight(120)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
-        label = QLabel(tr("onboarding.drop_hint"))
+        label = QLabel(hint or tr("onboarding.drop_hint"))
         label.setAlignment(Qt.AlignCenter)
         label.setWordWrap(True)
         layout.addWidget(label)
@@ -487,6 +487,8 @@ class CalibrationPage(QWidget):
     changed = Signal()
     finished = Signal()
     review_searches = Signal()
+    #: Job-alert emails dropped on the gate when it had too few postings.
+    alerts_dropped = Signal(list)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -531,6 +533,15 @@ class CalibrationPage(QWidget):
         self._btn_review.clicked.connect(self.review_searches)
         self._btn_review.hide()
         layout.addWidget(self._btn_review)
+
+        # Somebody with no mailbox connected can still calibrate: dropping a
+        # few job-alert emails here gives the gate real postings to show.
+        # Shown only when the sample is short, beside the reason.
+        self.alerts_drop = DropZone(hint=tr("onboarding.alerts_drop_hint"))
+        self.alerts_drop.setMinimumHeight(80)
+        self.alerts_drop.files_dropped.connect(self.alerts_dropped)
+        self.alerts_drop.hide()
+        layout.addWidget(self.alerts_drop)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -745,7 +756,7 @@ class CalibrationPage(QWidget):
             n = len(result.items)
             if result.no_feed:
                 self.blockers_label.setText(
-                    tr("onboarding.calibration_no_feed"))
+                    tr("onboarding.calibration_no_feed", reason=result.no_feed))
             elif n == 0:
                 self.blockers_label.setText(
                     tr("onboarding.calibration_skipped_zero"))
@@ -754,8 +765,10 @@ class CalibrationPage(QWidget):
                     tr("onboarding.calibration_skipped_few", count=n,
                        needed=MIN_DECIDED))
             self._btn_review.show()
+            self.alerts_drop.show()
         elif reasons:
             self._btn_review.hide()
+            self.alerts_drop.hide()
             self.blockers.setObjectName("blockers")
             # Every reason at once. Revealing them one at a time makes a
             # five-minute step feel endless and trains people to guess.
@@ -1927,7 +1940,8 @@ class OnboardingWizard(QWidget):
                  searches=None, set_search=None, save_search=None,
                  entitlement_panel=None,
                  where=None, accept_terms=None, terms_accepted=False,
-                 confirm=None, load_draft=None, save_draft=None, parent=None):
+                 confirm=None, load_draft=None, save_draft=None,
+                 keep_alerts=None, parent=None):
         """`extract(paths) -> (names, warnings)` and `sample() -> [items]` are
         injected, so the wizard neither reads disks nor calls a model itself.
 
@@ -1943,6 +1957,9 @@ class OnboardingWizard(QWidget):
         super().__init__(parent)
         self._extract = extract
         self._sample = sample
+        #: `keep_alerts(paths) -> int`: files job-alert emails beside the
+        #: database, where calibration reads them. Injected like the rest.
+        self._keep_alerts = keep_alerts
         self._searches = searches
         self._set_search = set_search
         self._save_search = save_search
@@ -2103,6 +2120,7 @@ class OnboardingWizard(QWidget):
         self.calibration.finished.connect(self._finish)
         self.calibration.review_searches.connect(
             lambda: self._show_step(STEP_SEARCHES))
+        self.calibration.alerts_dropped.connect(self._alerts_dropped)
 
         # SAVED AS THE USER GOES. Closing the window — or a crash, or a
         # machine going to sleep — used to lose the aim, both corrected
@@ -2423,6 +2441,18 @@ class OnboardingWizard(QWidget):
             return
 
         self._fetch_sample(key)
+
+    def _alerts_dropped(self, paths) -> None:
+        """Keep the dropped job alerts, then read a fresh sample from them."""
+        if self._keep_alerts is None or self._sampling:
+            return
+        try:
+            kept = self._keep_alerts(list(paths))
+        except Exception as exc:  # noqa: BLE001 - shown, never swallowed
+            self.calibration.load_failed(str(exc))
+            return
+        if kept:
+            self._fetch_sample(self._searches_key())
 
     def _ask_before_discarding(self) -> bool:
         """Say what a new fetch costs before it is spent, not after."""

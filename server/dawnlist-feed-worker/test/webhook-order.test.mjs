@@ -55,7 +55,7 @@ function ev(type, { sub = 'sub_1', time, status, price = STANDARD } = {}) {
   if (status) data.status = status;
   return { event_id: `evt_${++seq}`, event_type: type, occurred_at: time, data };
 }
-const licence = (db) => db.query('SELECT status, plan, max_postings_per_day FROM licences')[0];
+const licence = (db) => db.query('SELECT status, plan FROM licences')[0];
 const state = (db) => db.query('SELECT paddle_status, licence_status FROM paddle_subscriptions')[0];
 
 console.log('out of order');
@@ -101,7 +101,6 @@ await test('an older plan change delivered late does not undo a newer one', asyn
   const late = await send(ev('subscription.updated', { time: at('10'), status: 'active' }));
   assert.equal(late.action, 'stale_ignored');
   assert.equal(licence(db).plan, 'global');
-  assert.equal(licence(db).max_postings_per_day, 2500);
 });
 
 await test('events with no occurred_at still apply, in the order they arrive', async () => {

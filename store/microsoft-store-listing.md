@@ -1,5 +1,9 @@
 # Microsoft Store listing — Dawnlist — Job Search
 
+> **2.0 (2026-12-04):** the copy that ships is `store/listing/<lc>.json`, not this
+> file. The price is now $9.99 / £9.99 a month (was $79), and Dawnlist supplies
+> no job feed. Prices and feed wording below are history.
+
 Paste-ready copy for Partner Center. British English throughout, no Oxford
 commas, no abbreviations, and the title takes no full stop.
 

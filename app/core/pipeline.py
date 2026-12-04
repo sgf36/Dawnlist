@@ -47,21 +47,7 @@ _MAX_REBALANCE_PASSES = 5
 
 
 def _run_budget(provider, queries: Sequence[SearchQuery]) -> int:
-    """The global fetch budget for this run.
-
-    Derived from the plan's remaining daily allowance when the provider
-    reports one, otherwise the sum of all queries' individual caps.  The
-    plan is the natural constraint: it is the number of postings the user
-    has paid for today and has not yet used.
-    """
-    plan_fn = getattr(provider, "plan", None)
-    if callable(plan_fn):
-        try:
-            status = plan_fn()
-            if status.postings_remaining > 0:
-                return status.postings_remaining
-        except Exception:  # noqa: BLE001 - a failed lookup must not fail the run
-            pass
+    """The fetch budget for this run: the sum of every query's own cap."""
     return sum(q.max_results for q in queries)
 
 
@@ -153,7 +139,7 @@ def _balanced_fetch(
                 returned = len(result.jobs)
                 if returned < pass_limit:
                     surplus += pass_limit - returned
-                elif result.not_fetched > 0 and not result.capped:
+                elif result.not_fetched > 0:
                     hungry.append(q)
             else:
                 surplus += pass_limit
@@ -175,10 +161,8 @@ def _balanced_fetch(
             exhausted=(last_ok.exhausted if last_ok else False),
             credits_estimate=len(per_query[q.label]),
             error=next((r.error for r in passes if not r.ok), None),
-            refusal=next((r.refusal for r in passes if r.refusal), None),
             matched=(first_ok.matched if first_ok else None),
             not_fetched=(last_ok.not_fetched if last_ok else 0),
-            capped=any(r.capped for r in passes),
             scanned=sum(r.scanned for r in passes),
             degraded=_unique_degraded(passes),
         )
@@ -189,49 +173,20 @@ def _balanced_fetch(
                        for x in outcome.provider_degraded):
                 outcome.provider_degraded.append(d)
         if not combined.ok:
-            error_text = combined.error
-            if combined.refusal:
-                error_text = "today's search limit was reached"
-            msg = f"{q.label}: {error_text}"
+            msg = f"{q.label}: {combined.error}"
             outcome.fetch_errors.append(msg)
             run.record_fetch_failure(msg)
         else:
             if combined.shortfall:
                 message = f"{q.label}: {combined.shortfall}"
-                if combined.not_fetched and not combined.capped:
+                if combined.not_fetched:
                     outcome.unfetched[q.label] = combined.not_fetched
-                    message += f" — {tr('funnel.narrow_search')}"
+                message += f" — {tr('funnel.narrow_search')}"
                 outcome.fetch_errors.append(message)
-            if not combined.capped and q.label in started_at:
+            if q.label in started_at:
                 outcome.marks[q.label] = started_at[q.label]
 
     return all_jobs, per_query
-
-
-def cap_remedy(provider) -> str:
-    """The sentence that follows "you were capped": what would lift it.
-
-    Duck-typed on purpose. Only the managed provider knows about plans, and
-    the developer provider has no plan to report — asking it should be a
-    no-op, not an AttributeError in the middle of a morning run.
-
-    Returns "" whenever it cannot say something true: no plan support, the
-    lookup failed, or the licence is already on the largest plan. Offering an
-    upgrade that does not exist is worse than saying nothing.
-    """
-    ask = getattr(provider, "plan", None)
-    if not callable(ask):
-        return ""
-    try:
-        status = ask()
-    except Exception:  # noqa: BLE001 - a failed lookup must not fail the run
-        return ""
-    nxt = getattr(status, "next_plan_up", None)
-    if not nxt:
-        return ""
-    return (f"the {status.plan or 'current'} plan covers "
-            f"{status.postings_per_day} postings a day; "
-            f"{nxt['key']} covers {nxt['postings_per_day']}")
 
 
 def permanent_reject_gate(rejected_ids: set[tuple[str, str]]) -> Gate:
@@ -373,16 +328,7 @@ def run_morning(
                 matched=result.matched, kept=len(result.jobs),
                 scanned=result.scanned, pages=result.pages_fetched,
                 exhausted=result.exhausted, not_fetched=result.not_fetched,
-                capped=result.capped, refusal=result.refusal,
                 error=result.error, degraded=result.degraded)
-
-        # Once per run, not per query: if the plan's ceiling is what stopped
-        # any of them, say what would lift it. A cap message without a remedy
-        # is a dead end, and the user cannot act on a number alone.
-        if any(r.capped for r in outcome.fetch.values()):
-            remedy = cap_remedy(provider)
-            if remedy:
-                outcome.fetch_errors.append(remedy)
 
         run.record_counts(swept=len(all_jobs))
 

@@ -1,4 +1,7 @@
 {
+  // The licensing Worker. The name is history: it proxied a job search until
+  // 2.0, and renaming it would change the workers.dev URL every shipped build
+  // has baked in. README.md says what it does now.
   "name": "dawnlist-feed-worker",
   "main": "src/index.js",
   "compatibility_date": "2026-09-06",
@@ -48,14 +51,11 @@
     // MS_PRODUCT_ID stays above BECAUSE it is already public: it is the Store
     // ID printed on the listing page.
 
-    // PADDLE_PRICE_GLOBAL is deliberately ABSENT. The Global plan is not sold
-    // until its 2,500/day ceiling has been measured against a real
-    // multi-region sweep — selling an untested allowance is how a cap quietly
-    // becomes the thing that decides coverage.
+    // PADDLE_PRICE_GLOBAL is deliberately ABSENT: the Global plan is not on
+    // sale. A purchase whose price id matches no plan issues nothing.
   }
   // Secrets (wrangler secret put <NAME> — the command takes the secret's NAME,
   // never its value; the value goes at the interactive prompt only):
-  //   THEIRSTACK_API_KEY      the feed credential. The ONLY place it lives.
   //   PADDLE_WEBHOOK_SECRET   separate signing key from EasyPost's
   //   CLIENT_HASH_SECRET      keys the HMAC stored in code_attempts in place of
   //                           the connecting address. Optional. Unset, a
@@ -94,7 +94,6 @@
   // price id logged), so a missing id here means a customer who paid and
   // received nothing until a code is minted for them in /admin.
   //
-  // A plan is offered by /v1/plan only when its variable holds a price, so
-  // leaving PADDLE_PRICE_GLOBAL unset is also what keeps Global off the
-  // upgrade ladder.
+  // The search credential this Worker held until 2.0 is retired: delete it
+  // from the deployed Worker as DEPLOY-RUNBOOK.md section 0 says.
 }

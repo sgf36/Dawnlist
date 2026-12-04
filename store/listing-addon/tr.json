@@ -1,4 +1,4 @@
 {
   "name": "Dawnlist aylık aboneliği",
-  "description": "Kendi Anthropic API anahtarınız yine de gereklidir. İptal edilene kadar her ay yenilenir. Günlük iş ilanı akışını, ilan değerlendirmelerini ve mesaj taslaklarını bir ay boyunca açar."
+  "description": "Dawnlist'in günlük çalıştırmasını bir ay boyunca açar — iş uyarılarınızı okuma, her ilanı brief'inize göre değerlendirme ve mesaj taslaklarınızı hazırlama. İptal edilene kadar her ay yenilenir. Kendi Anthropic API anahtarınız yine de gereklidir."
 }

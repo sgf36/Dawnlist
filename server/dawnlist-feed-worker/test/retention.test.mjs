@@ -39,9 +39,6 @@ function seedAges(db) {
                           ['day-91', '2026-06-12 11:59:59'], ['ancient', '2025-01-01 00:00:00']]) {
     event.run(id, at);
   }
-  const usage = db.sqlite.prepare(
-    'INSERT INTO usage_daily (licence_key, day, refreshes, postings) VALUES (?, ?, 1, 10)');
-  for (const day of ['2026-09-11', '2026-06-01', '2025-08-01']) usage.run('L1', day);
 }
 
 console.log('the purge');
@@ -62,12 +59,9 @@ await test('webhook events older than ninety days are deleted, and newer ones ke
     ['day-89', 'recent']);
 });
 
-await test('usage counts are kept whatever their age', async () => {
+await test('no usage counts survive the migrations: the servers hold only the licence', async () => {
   const db = makeD1();
-  seedAges(db);
-  await purgeExpired({ DB: db }, NOW);
-  assert.equal(db.query('SELECT COUNT(*) AS n FROM usage_daily')[0].n, 3,
-    'a year-old count may belong to a licence that ended last month');
+  assert.equal(db.query("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'usage_daily'")[0].n, 0);
 });
 
 await test('the purge logs how many rows went, and nothing that identifies them', async () => {

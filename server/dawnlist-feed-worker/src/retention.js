@@ -10,11 +10,9 @@
  *   webhook_events  after 90 days. It exists so a Paddle retry is recognised
  *                   as one; Paddle stops retrying long before that.
  *
- * WHAT DOES NOT GO: usage_daily. The privacy policy (store/privacy-policy.md)
- * says usage counts are kept for twelve months after a licence ends, and they
- * are also the measurement the dataset-crossover decision rests on. Deleting
- * them at a fixed age would break that promise for every licence still
- * running, so they are not part of this purge.
+ * usage_daily is not purged here because it no longer exists: migration 015
+ * drops it, since 2.0 meters nothing and the privacy policy promises the
+ * servers hold only the licence record.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
