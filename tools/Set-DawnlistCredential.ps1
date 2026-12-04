@@ -3,25 +3,19 @@
     Show, replace or remove a Dawnlist credential in Windows Credential Manager.
 
 .DESCRIPTION
-    Dawnlist keeps three separate credentials, and they are easy to confuse
-    because two of them are called "API key" in ordinary speech:
+    Dawnlist keeps two separate credentials, and they are easy to confuse
+    because both are called "key" in ordinary speech:
 
       dawnlist-anthropic / api-key   Your ANTHROPIC key (sk-ant-...). Pays for
                                      reading postings and drafting messages.
                                      Billed to you by Anthropic directly.
 
-      dawnlist-feed / api-key        A TheirStack key. The DEVELOPER path only
-                                     — a customer should never hold one, and
-                                     setting it does nothing if a licence is
-                                     present, because the licence wins.
-
-      dawnlist-licence / key         Your Dawnlist licence (DAWN-...). This is
-                                     what routes the feed through the metered,
-                                     capped managed service.
+      dawnlist-licence / key         Your Dawnlist licence (DAWN-...), for a
+                                     copy installed from the website.
 
     Putting the right key under the wrong name is the common mistake, and it
-    fails confusingly: an Anthropic key stored as the feed key produces an
-    authentication error from a service that was never going to accept it.
+    fails confusingly: an Anthropic key stored as the licence produces a
+    refusal from a service that was never going to accept it.
 
 .NOTES
     THE KEY IS NEVER PASSED ON A COMMAND LINE. It is read with -AsSecureString
@@ -41,12 +35,12 @@
     Goes straight to replacing the Anthropic key.
 
 .EXAMPLE
-    .\tools\Set-DawnlistCredential.ps1 -Name feed -Remove
-    Deletes the developer feed key.
+    .\tools\Set-DawnlistCredential.ps1 -Name licence -Remove
+    Deletes the stored licence key.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('anthropic', 'feed', 'licence')]
+    [ValidateSet('anthropic', 'licence')]
     [string]$Name,
 
     [switch]$Remove,
@@ -67,8 +61,6 @@ if (-not (Test-Path $python)) {
 $creds = @{
     anthropic = @{ Service = 'dawnlist-anthropic'; Account = 'api-key'
                    Label = 'Anthropic API key'; Expect = 'sk-ant-' }
-    feed      = @{ Service = 'dawnlist-feed';      Account = 'api-key'
-                   Label = 'TheirStack feed key (developer only)'; Expect = '' }
     licence   = @{ Service = 'dawnlist-licence';   Account = 'key'
                    Label = 'Dawnlist licence key'; Expect = 'DAWN-' }
 }
@@ -77,7 +69,7 @@ function Show-Stored {
     Write-Host ''
     Write-Host 'Currently stored' -ForegroundColor Cyan
     Write-Host '----------------'
-    foreach ($key in 'anthropic', 'feed', 'licence') {
+    foreach ($key in 'anthropic', 'licence') {
         $c = $creds[$key]
         $probe = @"
 import keyring
@@ -95,15 +87,12 @@ Show-Stored
 if (-not $Name) {
     Write-Host 'Which credential do you want to change?' -ForegroundColor Cyan
     Write-Host '  1. anthropic  - your Anthropic key (sk-ant-...)'
-    Write-Host '  2. feed       - TheirStack key (developer path only)'
-    Write-Host '  3. licence    - Dawnlist licence key (DAWN-...)'
+    Write-Host '  2. licence    - Dawnlist licence key (DAWN-...)'
     Write-Host '  q. quit'
     switch ((Read-Host 'Choice').Trim().ToLower()) {
         '1'         { $Name = 'anthropic' }
         'anthropic' { $Name = 'anthropic' }
-        '2'         { $Name = 'feed' }
-        'feed'      { $Name = 'feed' }
-        '3'         { $Name = 'licence' }
+        '2'         { $Name = 'licence' }
         'licence'   { $Name = 'licence' }
         default     { Write-Host 'Nothing changed.'; return }
     }

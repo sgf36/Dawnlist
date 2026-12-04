@@ -78,11 +78,10 @@ function makeEnv(over = {}) {
           const [status, expires_at, , id] = a;
           Object.assign(db.apple.get(id), { status, expires_at });
         } else if (sql.includes('INSERT INTO licences')) {
-          const [key, plan, maxPostings, , , expires_at] = a;
+          const [key, plan, expires_at] = a;
           const existing = db.licences.get(key);
           if (existing) Object.assign(existing, { status: 'active', expires_at });
-          else db.licences.set(key, { tier: 'managed', status: 'active', plan,
-                                      max_postings_per_day: maxPostings, expires_at });
+          else db.licences.set(key, { tier: 'managed', status: 'active', plan, expires_at });
         } else if (sql.includes('UPDATE licences SET status')) {
           const [status, expires_at, key] = a;
           Object.assign(db.licences.get(key), { status, expires_at });

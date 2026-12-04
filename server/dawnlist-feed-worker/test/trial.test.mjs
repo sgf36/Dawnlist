@@ -1,17 +1,15 @@
 /**
- * Trial licences: 24-hour access at standard caps.
+ * Trial licences: 24-hour access.
  *
- * A trial is a standard licence with a 24-hour expiry, not a separate tier.
- * The plan key `trial` is an internal marker for "time-limited"; the caps
- * match standard so the user sees the real product.
+ * A trial is a licence with a 24-hour expiry, not a separate tier. The plan
+ * key `trial` is the marker for "time-limited".
  *
- * Runs against a real SQLite D1, so the caps asserted are the ones written.
+ * Runs against a real SQLite D1, so what is asserted is what was written.
  *
  * Run: node test/trial.test.mjs
  */
 import assert from 'node:assert';
 import { handleRedeem, handleAdmin } from '../src/codes.js';
-import { PLANS } from '../src/plans.js';
 import { makeD1 } from './d1.mjs';
 import { seedCode } from './seed.mjs';
 
@@ -34,23 +32,22 @@ async function redeem(db, code) {
 
 console.log('redeeming');
 
-await test('a trial code grants the trial allowance (24h, reduced caps)', async () => {
+await test('a trial code grants a trial licence that ends', async () => {
   const db = makeD1();
   seedCode(db, { code: 'TRY', role: 'managed', plan: 'trial' });
   const out = await redeem(db, 'TRY');
   assert.equal(out.ok, true);
   const lic = licences(db)[0];
   assert.equal(lic.plan, 'trial');
-  assert.equal(lic.max_postings_per_day, PLANS.trial.maxPostingsPerDay);
-  assert.notEqual(lic.max_postings_per_day, PLANS.standard.maxPostingsPerDay,
-    'a trial must not silently get the full allowance');
+  assert.ok(lic.expires_at, 'a trial must not silently become permanent');
 });
 
 await test('a comp code can still grant the full plan', async () => {
   const db = makeD1();
   seedCode(db, { code: 'COMP', role: 'managed', plan: 'standard' });
   await redeem(db, 'COMP');
-  assert.equal(licences(db)[0].max_postings_per_day, PLANS.standard.maxPostingsPerDay);
+  assert.equal(licences(db)[0].plan, 'standard');
+  assert.equal(licences(db)[0].expires_at, null);
 });
 
 await test('a code predating plans falls back rather than granting nothing', async () => {
@@ -59,12 +56,11 @@ await test('a code predating plans falls back rather than granting nothing', asy
   seedCode(db, { code: 'OLD', role: 'managed', plan: null });
   await redeem(db, 'OLD');
   assert.equal(licences(db)[0].plan, 'standard');
-  assert.ok(licences(db)[0].max_postings_per_day > 0);
 });
 
 console.log('minting');
 
-await test('minting defaults to TRIAL, the smallest allowance', async () => {
+await test('minting defaults to TRIAL, the plan that ends', async () => {
   // The safe default for a credential handed to a stranger.
   const db = makeD1();
   db.sqlite.exec(`INSERT INTO licences (licence_key, tier, status) VALUES ('ADMIN', 'managed', 'active');

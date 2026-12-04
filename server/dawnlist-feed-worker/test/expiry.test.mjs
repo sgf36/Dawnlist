@@ -9,7 +9,7 @@
  *     administrator's or the owner's;
  *   - an expiry is stored as ISO 8601, and one that cannot be read is refused
  *     on the way in and fails closed on the way out;
- *   - an expired licence loses the admin console as well as the feed.
+ *   - an expired licence loses the admin console as well as the app.
  *
  * Every check drives the real `fetch` against a real SQLite D1, with the clock
  * moved rather than the stored dates, so the comparison under test is the one
@@ -81,13 +81,6 @@ await test('a trial licence works for one day and is refused after', async () =>
   const out = await res.json();
   assert.equal(out.error, 'licence_inactive', 'the code the app already handles');
   assert.match(out.message, /expired on \d{4}-\d{2}-\d{2}/);
-});
-
-await test('an expired trial cannot search either', async () => {
-  const DB = makeD1();
-  const key = await redeem(DB, { role: 'managed', plan: 'trial' });
-  const res = await later(2 * DAY, () => call(DB, '/v1/search', { key, body: { titles: ['a'] } }));
-  assert.equal(res.status, 403);
 });
 
 await test('a standard licence from a code has no end date', async () => {

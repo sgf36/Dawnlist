@@ -109,19 +109,6 @@ await test('an unset credential is reported as unset, not as failing', async () 
   assert.equal(body.checks.paddle.reason, 'not set');
 });
 
-await test('the feed key is never CALLED, because a feed request costs a credit', async () => {
-  const db = makeDB();
-  const licence = await seedAdmin(db);
-  const body = await withFetch(
-    async () => (await handleAdmin(get('/admin/selftest', licence),
-      { DB: db, THEIRSTACK_API_KEY: 't' })).json(),
-    async (url) => {
-      assert.ok(!String(url).includes('theirstack'), 'must not spend a credit');
-      return { ok: true, status: 200 };
-    });
-  assert.equal(body.checks.theirstack.checked, false);
-});
-
 await test('a Resend key restricted to sending is reported healthy, and as restricted', async () => {
   // A send-only key is the right key for a Worker that only sends. It cannot
   // list domains, so the check used to call it broken.

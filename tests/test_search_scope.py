@@ -29,7 +29,7 @@ def conn(tmp_path):
 
 
 def job(jid="1", company="Acme", **raw):
-    return Job(provider="theirstack", provider_job_id=jid, title="Role",
+    return Job(provider="jobboard", provider_job_id=jid, title="Role",
                company=company, description_text="A role.", raw_criteria=raw)
 
 
@@ -256,7 +256,7 @@ def test_adding_a_search_in_settings_uses_the_install_scope(conn):
 
 # -- calibration pays for what it shows, and no more ------------------------------
 class Feed:
-    name = "theirstack"
+    name = "jobboard"
 
     def __init__(self, jobs):
         self.jobs, self.asked = jobs, []
@@ -264,20 +264,6 @@ class Feed:
     def search(self, query):
         self.asked.append(query.max_results)
         return FetchResult(jobs=self.jobs, pages_fetched=1, exhausted=True)
-
-
-def test_calibration_asks_for_a_bounded_number_of_postings(conn, monkeypatch, tmp_path):
-    """It asked the first search alone for 500 (a 100-row page) to show ten."""
-    import app.main as main
-
-    monkeypatch.setattr(main, "alerts_dir", lambda: tmp_path / "none")
-    for label in ("a", "b"):
-        main.save_query(conn, label, [label], countries=["GB"])
-    feed = Feed([])
-    main.calibration_sample(conn, provider=feed, send=verdicts("strong"))
-    assert feed.asked, "positive control: the feed was asked"
-    assert all(n <= main.CALIBRATION_FETCH for n in feed.asked)
-    assert sum(feed.asked) <= main.CALIBRATION_FETCH + len(feed.asked)
 
 
 def test_calibration_never_shows_a_posting_from_another_country(conn, monkeypatch, tmp_path):

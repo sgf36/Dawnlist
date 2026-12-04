@@ -157,17 +157,17 @@ class CalibrationSample(list):
 
     def __init__(self, items=(), *, no_feed: str | None = None):
         super().__init__(items)
-        #: The reason the feed could not be built, verbatim, or None.
+        #: Why no postings could be read (no alert folder, a mail server that
+        #: refused), verbatim, or None.
         self.no_feed = no_feed
 
 
 @dataclass
 class CalibrationResult:
     items: list[CalibrationItem] = field(default_factory=list)
-    #: Why there was no feed to fetch from, when that is what went wrong.
-    #: Kept beside the items because the blocking reason has to name the cause
-    #: the user can act on, and "switch a search on" is the wrong instruction
-    #: for someone who has not subscribed.
+    #: Why nothing could be read, when that is what went wrong. Kept beside
+    #: the items because the blocking reason has to name the cause the user
+    #: can act on.
     no_feed: str | None = None
 
     @property
@@ -225,11 +225,12 @@ class CalibrationResult:
             # What changed is who is trapped by that. Finishing onboarding is a
             # separate question from recording a pass — see `can_finish`.
             #
-            # WHICH SENTENCE DEPENDS ON WHY. Telling somebody with no
-            # subscription to "check a search is switched on" describes a quiet
-            # market and sends them to fix the one thing that was never wrong.
+            # WHICH SENTENCE DEPENDS ON WHY. Telling somebody who has chosen no
+            # alert folder that "the market is quiet" sends them to fix the one
+            # thing that was never wrong, so the reason itself is shown.
             if self.no_feed:
-                return [tr("onboarding.calibration_no_feed")]
+                return [tr("onboarding.calibration_no_feed",
+                           reason=self.no_feed)]
             return [tr("onboarding.blocker_short_sample",
                        count=len(self.items), needed=MIN_DECIDED)]
         if len(self.decided) < MIN_DECIDED:

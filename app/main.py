@@ -17,7 +17,7 @@ import argparse
 import json
 import sys
 from dataclasses import replace
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from app.core import db
@@ -31,25 +31,20 @@ from app.i18n import set_locale, tr
 
 DEFAULT_POSTED_WITHIN_DAYS = 45
 
-#: One page per search per run. A search matching more than this is too broad
-#: to be read, and paging on would spend the day's allowance on postings nobody
-#: reaches. The run reports the shortfall so the user narrows the search; the
-#: app never quietly buys more.
+#: Kept on each search's parameters for databases written by earlier versions;
+#: nothing is fetched per search any more.
 MAX_RESULTS_PER_SEARCH = 100
 
-#: Maximum number of ENABLED (active) searches per install. Each search costs
-#: money per posting returned: 10 searches at 100 postings each is 1,000
-#: postings per sweep — within a standard plan's 700/day cap after dedup.
-#: Aligned with the Worker's standard plan maxSavedQueries=10
-#: (server/dawnlist-feed-worker/src/plans.js).
+#: Maximum number of switched-on searches. They are now the searches a user
+#: sets up as job alerts, and ten is already more than anyone keeps up with.
 MAX_ACTIVE_QUERIES = 10
 
 
 def _force_utf8_console() -> None:
     """The Windows console is cp1252 and job titles are not.
 
-    Measured in P0: a run died on the first en-dash AFTER the credits had
-    already been spent. `--run-once` prints titles, screen reasons and verdicts,
+    A run once died on the first en-dash after the work had been done.
+    `--run-once` prints titles, screen reasons and verdicts,
     so this applies to BOTH streams — the first version of this file fixed only
     stdout and an em-dash on stderr still came out as a replacement character.
     """
@@ -85,50 +80,14 @@ def load_document(conn, kind: str) -> str:
     return row["body"] if row else ""
 
 
-#: How many already-held job ids to send with each query, newest first.
-#:
-#: The delta pull (`discovered_at_gte`) is the primary billing control and
-#: handles the ordinary case. This is the second line, and it earns its place
-#: on the day the delta mark FAILS TO ADVANCE — which happens deliberately
-#: after a failed fetch, so a broken run is never recorded as complete. The
-#: next run then re-requests the same window and, without this, re-buys every
-#: row in it: ~513 postings at the measured rate.
-#:
-#: 1,000 is about two days' worth. Larger stops paying for itself, because the
-#: list is sent in full with every query in every run.
-RECENT_HELD_IDS = 1000
-
-
 def load_queries(conn) -> list[SearchQuery]:
-    import json
+    """The switched-on searches: what the user is looking for, and where.
 
-    # Rows we have ALREADY BEEN BILLED FOR. The provider does not cache, so a
-    # row we hold is re-bought whenever it comes back. Ordered by id DESC
-    # because that is insertion order, and insertion order is recency here —
-    # `jobs` carries no discovered-at column of its own.
-    #
-    # Only the FEED's own ids, and only numeric ones. The list is forwarded to
-    # TheirStack's `job_id_not`, which is typed as integers, and `jobs` also
-    # holds postings the feed never issued: a pasted advert's id is a hash of
-    # what the user pasted, and an alert email's is LinkedIn's number. Sent,
-    # the first is at best ignored and at worst fails validation for the whole
-    # search, and the second silently excludes whichever TheirStack posting
-    # happens to share that number. Neither was ever billed, so neither can be
-    # re-bought.
-    #
-    # REJECTED ones first. The list is capped at the newest ids, so a posting
-    # the user rejected fell off it once newer rows arrived and was bought
-    # again every time the feed returned it — the one posting they have said
-    # they will never want.
-    held = tuple(str(r["provider_job_id"]) for r in conn.execute(
-        "SELECT j.provider_job_id FROM jobs j "
-        " WHERE j.provider = 'theirstack' AND j.provider_job_id <> '' "
-        "   AND j.provider_job_id NOT GLOB '*[^0-9]*' "
-        " ORDER BY EXISTS (SELECT 1 FROM decisions d "
-        "                   WHERE d.job_id = j.id AND d.kind = 'reject') DESC, "
-        "          j.id DESC "
-        " LIMIT ?",
-        (RECENT_HELD_IDS,)))
+    They no longer fetch anything. They are the searches the user sets up as
+    job alerts on the boards they use (Settings offers each one as text to
+    paste there), and their scope still gates what arrives.
+    """
+    import json
 
     out: list[SearchQuery] = []
     for row in conn.execute("SELECT * FROM queries WHERE enabled=1 ORDER BY id"):
@@ -156,7 +115,6 @@ def load_queries(conn) -> list[SearchQuery]:
             posted_within_days=params.get("posted_within_days",
                                           DEFAULT_POSTED_WITHIN_DAYS),
             discovered_since=since,
-            exclude_job_ids=held,
             max_results=params.get("max_results", MAX_RESULTS_PER_SEARCH),
             description_keywords=params.get("description_keywords", []),
             search_type=params.get("search_type", "title"),
@@ -743,201 +701,23 @@ def mark_queries_run(conn, marks: dict[str, datetime]) -> None:
 
 
 def build_provider(conn):
-    """The feed provider, from the stored settings.
+    """The daily source of postings: the user's own job-alert folder.
 
-    ORDER MATTERS, and the managed route wins.
+    Dawnlist buys no postings. The user saves searches on the job boards they
+    already use, has the boards email them new roles, and files those digests
+    into one folder; each run reads what arrived since the last one. See
+    `app/feed/mailbox.py` for why it is read-only and reads one folder only.
 
-    A Dawnlist licence means the user is on a paid plan whose feed is metered
-    and capped server-side, and going through the Worker is what makes that
-    plan real: the caps, the cross-user cache and the ability to change
-    provider without a release all live there. Preferring a raw provider key
-    when both are present would take a subscriber's money and then bypass
-    everything they are paying for — and spend Spencer's credits off-meter.
-
-    A raw `dawnlist-feed` key is the DEVELOPER path. It is what the coverage
-    replays and Spencer's own tooling use, and it is deliberately the fallback
-    rather than the default: bring-your-own-feed was assessed and dropped
-    (roughly two and a half times the managed price for half the allowance), so
-    no customer should ever be on it.
+    Entitlement is NOT decided here: `entitlement.require` is called at the
+    door into every run, and a source of postings is not a licence.
     """
-    import keyring
+    from app.feed.mailbox import mailbox_provider
+    from app.i18n import tr
 
-    from app.core.entitlement import stored_licence
-
-    from app.core.build_variant import variant
-
-    build = variant()
-
-    # APPLE GUIDELINE 3.1.1 NAMES LICENCE KEYS EXPLICITLY:
-    #
-    #   "Apps may not use their own mechanisms to unlock content or
-    #    functionality, such as license keys, augmented reality markers,
-    #    QR codes, cryptocurrencies and cryptocurrency wallets, etc."
-    #
-    # The Settings screen already hides the licence panel on a MAS build, so
-    # there is no way to TYPE one in. That is not sufficient, because the
-    # keyring is per USER and not per application: someone who ran the
-    # direct-download build and later installed from the Mac App Store still
-    # has a licence sitting in their credential store, and without this the
-    # MAS build would find it and quietly use it — unlocking a subscription
-    # bought outside Apple's commerce, which is the exact prohibited shape.
-    #
-    # It is not a hypothetical path. It is what happens to anyone who tries
-    # the direct build first, which is precisely who buys from the store next.
-    #
-    # Windows is different and deliberately not covered here: Microsoft permits
-    # third-party commerce, subject to declaring it in Partner Center.
-    if build == "mas":
-        # The ONLY purchase route Apple permits here. The transaction id comes
-        # from StoreKit and the Worker confirms it with Apple, so the
-        # entitlement originates with Apple throughout, which is what a stored
-        # key would not.
-        #
-        # A stored licence is deliberately NOT consulted, even if one exists:
-        # the keyring is per user, so somebody who ran the direct build first
-        # still has one, and honouring it here would unlock an Apple build with
-        # a subscription bought outside Apple's commerce.
-        # ONE EXCEPTION, AND ONLY ONE: a licence GRANTED BY A CODE.
-        #
-        # 3.1.1 forbids unlocking content with a key in place of Apple's
-        # commerce. A comp code is not a purchase — nothing was bought, here or
-        # anywhere — so honouring one sells nothing outside the App Store. It
-        # is how a reviewer, a friend or the developer gets in, and Wren
-        # already ships exactly this distinction on Apple.
-        #
-        # THE DISTINCTION IS THE SERVER'S TO MAKE, never this machine's. The
-        # client cannot tell one licence string from another; the Worker knows,
-        # because `licence_roles.from_code` records a grant and
-        # `licences.paddle_subscription_id` records a purchase. A PURCHASED
-        # licence in the keyring is still refused here, which is the case the
-        # guard above was written for: whoever ran the direct build first still
-        # has one.
-        from app.core.credentials import KeyringUnavailable
-        from app.core.entitlement import (apple_cache, exchange_and_cache,
-                                          fresh_apple_licence, licence_details)
-        from app.i18n import tr
-
-        granted = stored_licence()
-        if granted:
-            # `licence_details` answers dict / False / None — a grant, a
-            # refusal, or an unreachable server. Only the first can pass here:
-            # "could not ask" must never resolve to "probably a grant".
-            detail = licence_details(granted)
-            if (isinstance(detail, dict)
-                    and detail.get("granted_by_code")
-                    and not detail.get("purchased")):
-                from app.feed.managed import ManagedProvider
-                return ManagedProvider(granted)
-
-        from app.feed.managed import ManagedProvider
-
-        try:
-            cache = apple_cache()
-        except KeyringUnavailable:
-            raise NotConfigured(tr("entitlement.keyring_unavailable")) from None
-
-        fresh = fresh_apple_licence(cache)
-        if fresh:
-            # `check()` confirmed it with Apple minutes ago, at the door into
-            # this same run. Asking again doubles every Mac run's calls to
-            # Apple and learns nothing new.
-            return ManagedProvider(fresh)
-
-        result = exchange_and_cache(cache.get("original_transaction_id"))
-        if result.outcome == "licence":
-            return ManagedProvider(result.licence_key)
-        if result.outcome == "refused":
-            raise NotConfigured(tr("entitlement.mac_lapsed"))
-        if result.outcome == "none":
-            raise NotConfigured(tr("entitlement.mac_not_subscribed"))
-        if cache.get("licence_key"):
-            # Apple, or the Worker, could not be asked. The licence issued last
-            # time is still the Worker's to honour or refuse at the feed, so
-            # nothing is granted here that the server has not granted.
-            return ManagedProvider(cache["licence_key"])
-        raise NotConfigured(tr("entitlement.mac_unreachable"))
-
-    if build == "store_iap":
-        # THE MICROSOFT STORE-BILLED BUILD. A Store purchase is exchanged at
-        # the Worker for a licence kept in its OWN credential slot
-        # (`ms_cache`), not the Paddle slot `stored_licence` reads. Without
-        # this branch a paying Store subscriber passed `check()` at the door
-        # and was then refused here with advice to enter a licence key they
-        # were never sent — found by audit on 2026-09-13, on the live build.
-        #
-        # Any Dawnlist licence is still honoured first, exactly as
-        # `_check_ms_store` does: Microsoft permits third-party commerce, so
-        # codes, comps and an existing Paddle key keep working here, which is
-        # the deliberate difference from the Mac branch above.
-        from app.core.credentials import KeyringUnavailable
-        from app.core.entitlement import ms_cache, ms_exchange_and_cache
-        from app.feed.managed import ManagedProvider
-        from app.i18n import tr
-
-        licence = stored_licence()
-        if licence:
-            return ManagedProvider(licence)
-        result = ms_exchange_and_cache()
-        if result.outcome == "licence":
-            return ManagedProvider(result.licence_key)
-        if result.outcome == "refused":
-            raise NotConfigured(tr("entitlement.ms_lapsed"))
-        if result.outcome == "none":
-            raise NotConfigured(tr("entitlement.ms_not_subscribed"))
-        try:
-            kept = ms_cache().get("licence_key")
-        except KeyringUnavailable:
-            raise NotConfigured(tr("entitlement.keyring_unavailable")) from None
-        if kept:
-            # The Store or the Worker could not be asked. The licence issued
-            # last time is still the Worker's to honour or refuse at the feed.
-            return ManagedProvider(kept)
-        raise NotConfigured(tr("entitlement.ms_unreachable"))
-
-    licence = stored_licence()
-    if licence:
-        from app.feed.managed import ManagedProvider
-        return ManagedProvider(licence)
-
-    import os
-
-    from app.feed.theirstack import TheirStackProvider
-
-    # A raw TheirStack key is Spencer's developer credential, and the keyring
-    # belongs to the Windows or macOS USER, not to one application. Any build
-    # — store and direct included — that found no licence read it and fetched
-    # on his credits, off the meter, for whoever was signed in on a machine
-    # where a key had once been stored for testing. The keyring is not even
-    # read unless a developer asks for this route by name.
-    #
-    # THERE IS NO LINKEDIN PROVIDER HERE, AND THERE MUST NOT BE ONE. A LinkedIn
-    # Job Library adapter lived on this path until 2026-09-30. The Job Library
-    # belongs to LinkedIn's Ad Library product, which is a vetted Research Tools
-    # Program product: its programme terms restrict use to approved research and
-    # prohibit use for business or commercial purposes
-    # (https://www.linkedin.com/legal/l/research-api-terms, s3.1e), and Dawnlist
-    # is a paid product. Do not add it back without LinkedIn's written
-    # permission. See memory project-dawnlist-linkedin-metro-diagnostics.
-    if os.environ.get(DEVELOPER_FEED_ENV) == "1":
-        key = keyring.get_password("dawnlist-feed", "api-key")
-        if key:
-            return TheirStackProvider(key)
-
-    # No licence and no developer key. The direct build is the only variant
-    # that still uses a Paddle licence key. Telling a customer to put a
-    # provider key in their keyring is advice for a product they did not buy,
-    # so only the direct build says it.
-    raise NotConfigured(
-        "No licence key found. Enter the key from your purchase email in "
-        "Settings. (Development builds may instead set "
-        f"{DEVELOPER_FEED_ENV}=1 and store a provider key under the keyring "
-        "service 'dawnlist-feed', account 'api-key'.)")
-
-
-#: The only switch that lets `build_provider` read a developer TheirStack key.
-#: An environment variable, because no customer sets one by accident and no
-#: build can ship with it on.
-DEVELOPER_FEED_ENV = "DAWNLIST_DEVELOPER_FEED"
+    provider = mailbox_provider(conn)
+    if provider is None:
+        raise NotConfigured(tr("refusal.no_alert_folder"))
+    return provider
 
 
 def save_locale(conn, code: str) -> str:
@@ -1172,10 +952,9 @@ def ingest_alerts(conn, paths, *, send=None, today: date | None = None):
     from app.onboarding.terms import is_accepted as terms_accepted
     if not terms_accepted(conn):
         # GATED HERE, beside calibration, for the same reason: a gate enforced
-        # in a screen is one the scheduled run walks straight past. The feed's
-        # own licence requires every subscriber to be bound by written terms
-        # before any posting reaches them, so a run before that is a breach
-        # rather than a discourtesy.
+        # in a screen is one the scheduled run walks straight past. The run
+        # spends the user's own AI key on their behalf, so they agree to the
+        # terms that govern it first.
         from app.i18n import tr
         raise NotConfigured(tr("refusal.terms"))
 
@@ -1222,18 +1001,42 @@ ALERTS_DIRNAME = "alerts"
 def alerts_dir() -> Path:
     """Where job-alert emails live for calibration and for `--add-alerts`.
 
-    Beside the database, never a synced folder. Mirrors `voice_dir()`: the app
-    reads files a person put there and never touches a mailbox.
+    Beside the database, never a synced folder. Mirrors `voice_dir()`: files a
+    person put there, separate from the mailbox folder read each morning.
     """
     return db.default_db_path().parent / ALERTS_DIRNAME
+
+
+def keep_alert_files(paths, folder: Path | None = None) -> int:
+    """Copy dropped job-alert emails beside the database. Returns how many.
+
+    Only `.eml` and `.mbox`; anything else is left where it is. The bytes are
+    copied, not the file's attributes: a sandboxed Mac refuses the extended
+    attributes of a downloaded file after the bytes have been written, which
+    is the fault `_stage_for_reading` already records for CVs.
+    """
+    folder = folder or alerts_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    kept = 0
+    for path in map(Path, paths):
+        if path.suffix.lower() not in (".eml", ".mbox") or not path.is_file():
+            continue
+        target = folder / path.name
+        stem, n = target.stem, 1
+        while target.exists():
+            target = folder / f"{stem}-{n}{path.suffix.lower()}"
+            n += 1
+        target.write_bytes(path.read_bytes())
+        kept += 1
+    return kept
 
 
 def alert_postings(conn, folder: Path | None = None):
     """Postings parsed from job-alert emails on disk, minus anything already
     seen or permanently rejected.
 
-    Used by `calibration_sample` when there is no feed credential, so onboarding
-    can be completed without one. Returns [] rather than raising when the folder
+    Used by `calibration_sample` beside the alert folder, so onboarding can be
+    completed without connecting a mailbox. Returns [] rather than raising when the folder
     is absent — an empty fallback is a short sample, which the gate already
     reports as a setup problem naming the cause.
     """
@@ -1302,6 +1105,10 @@ def spread_candidates(jobs):
 #: search's window.
 CALIBRATION_LABEL = "(calibration sample)"
 
+#: The one label a daily run is filed under. Not the name of a saved search:
+#: the run reads the alert folder once, whatever searches are switched on.
+ALERTS_RUN_LABEL = "job alerts"
+
 #: What the user is shown for a screened-in posting nothing judged.
 NOT_ASSESSED = "not-assessed"
 
@@ -1314,49 +1121,45 @@ def calibration_sample(conn, *, provider=None, send=None):
     them against fiction — and the app would then run against a brief corrected
     for postings that never existed.
 
-    Returns fewer than `CALIBRATION_SAMPLE` when the feed is short or
-    unreachable, and the gate reports that as a setup failure rather than
+    Returns fewer than `CALIBRATION_SAMPLE` when too few postings have
+    arrived yet, and the gate reports that as a setup problem rather than
     asking the user for decisions they cannot make.
 
-    WHY the feed was unreachable travels back with the sample. Swallowed here,
-    it reached the user as "not enough live postings to calibrate against" —
-    a true sentence describing a quiet market, shown to somebody whose actual
-    problem was that nothing had been subscribed to.
+    WHY nothing could be read travels back with the sample. Swallowed here, it
+    reached the user as "not enough live postings to calibrate against" — a
+    true sentence describing a quiet market, shown to somebody whose actual
+    problem was that no alert folder had been chosen.
     """
     from app.core.screen import Tier, screen_all
     from app.intelligence.assess import job_ref
     from app.onboarding.calibration import (CalibrationItem, CalibrationSample,
                                             worth_calibrating)
+    from app.ui.adapter import rejected_keys
 
     jobs = []
     no_feed = None
-    queries = load_queries(conn)
-    if queries:
-        try:
-            feed = provider or build_provider(conn)
-        except NotConfigured as exc:
-            feed, no_feed = None, str(exc)
-        if feed is not None:
+    try:
+        source = provider or build_provider(conn)
+    except NotConfigured as exc:
+        source, no_feed = None, str(exc)
+    if source is not None:
+        result = source.search(SearchQuery(label=CALIBRATION_LABEL))
+        if result.ok:
             gates = scope_gates(enabled_scopes(conn))
-            per_search = max(3, -(-CALIBRATION_FETCH // len(queries)))
-            for query in queries:
-                result = feed.search(replace(query, max_results=per_search))
-                if result.ok:
-                    jobs.extend(j for j in result.jobs
-                                if all(g.predicate(j) for g in gates))
-                if len(jobs) >= CALIBRATION_SAMPLE:
-                    break
+            held = {(r["provider"], r["provider_job_id"]) for r in
+                    conn.execute("SELECT provider, provider_job_id FROM jobs")}
+            held |= rejected_keys(conn)
+            jobs.extend(j for j in result.jobs
+                        if (j.provider, j.provider_job_id) not in held
+                        and all(g.predicate(j) for g in gates))
+        else:
+            no_feed = result.error
 
     if len(jobs) < CALIBRATION_SAMPLE:
-        # Fall back to job-alert emails the user has supplied. These are real
-        # postings — the rule is "real postings, or none", not "fetched
-        # postings, or none" — and they need no feed credential.
-        #
-        # Without this, a user who has no feed credential cannot finish
-        # onboarding AT ALL: calibration needs ten live postings, the gate
-        # needs eight decisions, and there is no third way to obtain them. That
-        # blocked every beta tester, and it blocked them on the last screen of
-        # setup rather than the first.
+        # Also job-alert emails the user dragged in, or saved beside the
+        # database. Real postings either way — the rule is "real postings, or
+        # none" — and they need no mailbox at all, so somebody who would
+        # rather not connect one can still finish setting up.
         jobs.extend(j for j in alert_postings(conn)
                     if j.provider_job_id not in
                     {x.provider_job_id for x in jobs})
@@ -1380,9 +1183,9 @@ def calibration_sample(conn, *, provider=None, send=None):
         from app.intelligence.assess import anthropic_transport
         send = anthropic_transport(api_key.require())
 
-    # Stored as a run of its own, down the same path as a morning sweep. The
-    # sample was fetched, assessed and kept nowhere, so the first morning run
-    # asked the feed for the same postings and paid for them again. Dedup and
+    # Stored as a run of its own, down the same path as a morning run. The
+    # sample was once assessed and kept nowhere, so the first morning run
+    # paid the model to read the same postings again. Dedup and
     # the scope gates are not applied a second time: these postings were
     # already chosen, and the user should see exactly them.
     outcome = run_morning(
@@ -1466,10 +1269,9 @@ def morning_run(conn, *, provider=None, send=None, today: date | None = None):
     from app.onboarding.terms import is_accepted as terms_accepted
     if not terms_accepted(conn):
         # GATED HERE, beside calibration, for the same reason: a gate enforced
-        # in a screen is one the scheduled run walks straight past. The feed's
-        # own licence requires every subscriber to be bound by written terms
-        # before any posting reaches them, so a run before that is a breach
-        # rather than a discourtesy.
+        # in a screen is one the scheduled run walks straight past. The run
+        # spends the user's own AI key on their behalf, so they agree to the
+        # terms that govern it first.
         from app.i18n import tr
         raise NotConfigured(tr("refusal.terms"))
 
@@ -1480,22 +1282,15 @@ def morning_run(conn, *, provider=None, send=None, today: date | None = None):
     from app.core.entitlement import require as require_entitlement
     require_entitlement(conn)
 
-    unscoped = unscoped_enabled_labels(conn)
-    if unscoped:
-        # Refused by name rather than skipped, because a skipped search is a
-        # quiet morning nobody can explain. One entry in Settings fixes every
-        # search at once.
-        from app.i18n import tr
-        raise NotConfigured(tr("refusal.unscoped", searches=", ".join(unscoped)))
-
-    queries = load_queries(conn)
-    if not queries:
-        from app.i18n import tr
-        raise NotConfigured(tr("refusal.no_searches"))
+    # ONE READ OF THE ALERT FOLDER, not one per search: the boards already
+    # applied each search when they chose what to email. The switched-on
+    # searches still narrow what arrives, through their scope gates below.
+    source = provider or build_provider(conn)
+    queries = [SearchQuery(label=ALERTS_RUN_LABEL)]
 
     # Every posting already STORED, not only the rolling seen window. That
-    # window rolls off after 45 days, and a posting the feed still returned
-    # after that was taken for new: screened and paid for again at the model
+    # window rolls off after 45 days, and a posting that arrived again after
+    # that was taken for new: screened and paid for again at the model
     # although its verdict was on disk, and filed as seen for the first time.
     seen = {(r["provider"], r["provider_job_id"]) for r in conn.execute(
         "SELECT provider, provider_job_id FROM seen_jobs "
@@ -1526,7 +1321,7 @@ def morning_run(conn, *, provider=None, send=None, today: date | None = None):
     # returns bare text, so a reply cut off at max_tokens or refused reached
     # the assessment looking like a malformed payload.
     outcome = run_morning(
-        conn, provider or build_provider(conn), queries, load_rules(conn),
+        conn, source, queries, load_rules(conn),
         fit_brief=brief, factsheet=factsheet,
         send=send or anthropic_transport(api_key.require()), gates=gates,
         already_seen=seen,
@@ -1534,6 +1329,16 @@ def morning_run(conn, *, provider=None, send=None, today: date | None = None):
         requeued=unassessed_likely(conn),
         seniority_table=sen_table,
     )
+
+    # Only now, with the postings stored, does the folder's reading move on.
+    # Stored is enough: a posting screened in but not yet judged is queued
+    # again by `unassessed_likely`, so it is not lost if the model failed.
+    # A folder with more than one run's worth unread reports a shortfall, and
+    # that must still move the mark, or the same oldest messages would be the
+    # only ones ever read.
+    if (outcome.fetch and all(r.ok for r in outcome.fetch.values())
+            and hasattr(source, "commit")):
+        source.commit(conn)
 
     # `seen_jobs` is a rolling window, not a permanent record — rejections live
     # in `decisions`, which never expires. Nothing pruned it, so the table grew
@@ -2134,13 +1939,6 @@ def main(argv: list[str] | None = None) -> int:
             print(f"not configured: {exc}", file=sys.stderr)
             return 2
         print_funnel(outcome)
-        from app.core.run_report import LIMIT
-        if report.kind == LIMIT:
-            # Said as the cause, because the fetch line above reads like an
-            # outage and running again now would only be refused again.
-            print(f"\n  DAILY LIMIT — the job feed allows "
-                  f"{report.refreshes_per_day} refreshes per UTC day and "
-                  f"today's are used up. It resets at midnight UTC.")
         # An incomplete run exits non-zero so a scheduler notices. A run that
         # fetched nothing because the endpoint failed must never look like a
         # quiet morning.
@@ -2409,6 +2207,7 @@ def build_onboarding(conn, *, on_finished=None):
         terms_accepted=terms.is_accepted(conn),
         load_draft=lambda: state.load_draft(conn),
         save_draft=lambda draft: state.save_draft(conn, draft),
+        keep_alerts=keep_alert_files,
         titler=lambda text, brief="": search_plan(
             text, brief=brief, send=send_if_configured(conn)),
         entitlement_panel=onboarding_entitlement_panel(),
@@ -2700,24 +2499,6 @@ def open_settings(parent=None, conn=None):
             from app.onboarding.interview import save_document
             save_document(conn, "fit_brief", body)
 
-        def _test_feed_connection():
-            """Verify the feed by calling plan() — lightweight, no billing."""
-            try:
-                provider = build_provider(conn)
-            except NotConfigured as exc:
-                return (False, str(exc))
-            try:
-                plan = provider.plan()
-                return (True, tr("searches.connection_ok",
-                                 plan=plan.plan or "unknown",
-                                 remaining=plan.postings_remaining))
-            except AttributeError:
-                # TheirStackProvider has no plan() — key existence is enough
-                return (True, tr("searches.connection_ok_dev"))
-            except Exception as exc:  # noqa: BLE001
-                return (False, tr("searches.connection_failed",
-                                  error=str(exc)))
-
         searches = SearchesPanel(
             loader=lambda: all_queries(conn),
             detail_loader=lambda: all_queries_detail(conn),
@@ -2730,8 +2511,7 @@ def open_settings(parent=None, conn=None):
                 conn, parse_where(text, keep=load_scope(conn))),
             guide_exporter=_export_guide,
             guide_importer=_import_guide,
-            brief_saver=_save_brief,
-            connection_tester=_test_feed_connection)
+            brief_saver=_save_brief)
         families = FamiliesPanel(
             loader=lambda: load_rules(conn).kill_families,
             adopter=lambda name, on: adopt_kill_family(conn, name, adopted=on),

@@ -45,24 +45,6 @@ def test_a_clean_run_reports_its_own_numbers(conn):  # noqa: F811
     assert report.seconds > 0
 
 
-def test_a_search_that_returned_nothing_is_counted_as_empty(conn):  # noqa: F811
-    seed(conn)
-    add_query(conn, "zz quiet search")
-    report = report_from_outcome(outcome_of(conn, PerQuery({
-        "strategy": ok([job("a")]), "zz quiet search": ok([])})))
-    assert report.empty_searches == 1 and report.searches == 2
-
-
-def test_a_failed_search_is_not_counted_as_empty(conn):  # noqa: F811
-    """'Returned nothing' and 'could not be asked' are different facts."""
-    seed(conn)
-    add_query(conn, "zz broken")
-    report = report_from_outcome(outcome_of(conn, PerQuery({
-        "strategy": ok([job("a")]),
-        "zz broken": FetchResult(jobs=[], error="timeout")})))
-    assert report.empty_searches == 0
-
-
 # -- thin runs are named as such ---------------------------------------------
 
 @pytest.mark.parametrize("swept,searches,empty,thin", [
@@ -86,19 +68,19 @@ def test_a_zero_posting_run_does_not_say_it_is_up_to_date():
     said = text(RunReport(COMPLETE, swept=0, searches=10, empty_searches=10,
                           seconds=19))
     assert "up to date" not in said
-    assert "none of your 10 searches" in said and "19 s" in said
+    assert "no new job alerts had arrived" in said and "19 s" in said
 
 
-def test_a_thin_run_names_the_empty_searches():
+def test_a_thin_run_says_how_few_arrived():
     said = text(RunReport(COMPLETE, swept=6, searches=10, empty_searches=6,
                           assessed=6, seconds=83))
-    assert "6 of your 10 searches returned nothing" in said and "1 min 23 s" in said
+    assert "only 6 postings arrived" in said and "1 min 23 s" in said
 
 
 def test_a_healthy_run_reports_counts_and_duration():
     said = text(RunReport(COMPLETE, swept=40, searches=10, empty_searches=1,
                           assessed=38, seconds=83))
-    assert "40 postings from 10 searches" in said and "38 of them read" in said
+    assert "40 postings from your job alerts" in said and "38 of them read" in said
 
 
 def test_an_unmeasured_report_falls_back_to_the_old_sentence():
@@ -143,39 +125,12 @@ def test_diagnostics_record_a_run_end_to_end(conn, tmp_path):  # noqa: F811
 # -- a provider that could not be searched is said, not silently missing -------
 
 from app.core.run_report import PROVIDER_LABELS  # noqa: E402
-from app.feed.managed import ManagedProvider  # noqa: E402
-
-
-def _worker_answer(degraded):
-    return 200, {"jobs": [{"provider": "theirstack", "provider_job_id": "1", "title": "Hotel Manager",
-                           "company": "Acme"}],
-                 "counts": {"postings_used": 1, "matched": 1}, "degraded": degraded}
-
-
-def test_the_app_reads_the_workers_degraded_report(monkeypatch):
-    prov = ManagedProvider("DAWN-TEST-KEY", base="https://example.invalid")
-    monkeypatch.setattr(prov, "_call", lambda *a, **k: _worker_answer(
-        [{"provider": "linkedin", "code": "token_expired", "error": "LinkedIn token expired"}]))
-    from app.feed.base import SearchQuery
-    result = prov.search(SearchQuery(label="q"))
-    assert result.ok and len(result.jobs) == 1
-    assert result.degraded == [{"provider": "linkedin", "code": "token_expired",
-                                "error": "LinkedIn token expired"}]
-
-
-def test_no_degraded_field_means_nothing_degraded(monkeypatch):
-    prov = ManagedProvider("DAWN-TEST-KEY", base="https://example.invalid")
-    payload = _worker_answer(None)[1]
-    payload.pop("degraded")
-    monkeypatch.setattr(prov, "_call", lambda *a, **k: (200, payload))
-    from app.feed.base import SearchQuery
-    assert prov.search(SearchQuery(label="q")).degraded == []
 
 
 class Degraded(Stub):
     def search(self, query):
         r = super().search(query)
-        r.degraded = [{"provider": "linkedin", "code": "token_expired", "error": "expired"}]
+        r.degraded = [{"provider": "mailbox", "code": "token_expired", "error": "expired"}]
         return r
 
 
@@ -183,15 +138,15 @@ def test_a_run_carries_the_failed_provider_once_not_per_search(conn):  # noqa: F
     seed(conn)
     add_query(conn, "zz second search")
     outcome = outcome_of(conn, Degraded(ok([job("a")])))
-    assert [d["provider"] for d in outcome.provider_degraded] == ["linkedin"]
-    assert report_from_outcome(outcome).degraded == (PROVIDER_LABELS["linkedin"],)
+    assert [d["provider"] for d in outcome.provider_degraded] == ["mailbox"]
+    assert report_from_outcome(outcome).degraded == (PROVIDER_LABELS["mailbox"],)
 
 
 def test_the_banner_names_the_missing_provider_in_plain_words():
     said = text(RunReport(COMPLETE, swept=40, searches=10, empty_searches=1, assessed=38,
-                          seconds=83, degraded=("LinkedIn Jobs",)))
-    assert "40 postings from 10 searches" in said
-    assert "LinkedIn Jobs could not be searched this time" in said
+                          seconds=83, degraded=("your job-alert folder",)))
+    assert "40 postings from your job alerts" in said
+    assert "your job-alert folder could not be read this time" in said
     assert "token" not in said.lower() and "expired" not in said.lower()
 
 
@@ -210,5 +165,5 @@ def test_diagnostics_record_the_failed_provider_and_its_reason(conn, tmp_path): 
     for f in (tmp_path / diagnostics.SUBDIR).glob("*.jsonl"):
         events += [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()]
     fetch = [e for e in events if e["event"] == "fetch.search"][-1]
-    assert fetch["degraded"][0]["provider"] == "linkedin"
+    assert fetch["degraded"][0]["provider"] == "mailbox"
     assert fetch["degraded"][0]["code"] == "token_expired"

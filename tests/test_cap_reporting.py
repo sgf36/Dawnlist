@@ -1,11 +1,8 @@
-"""A capped run must SAY it was capped, in those words, with the numbers.
+"""A run that read less than existed must SAY so, with the numbers.
 
-spec 6.2 forbids presenting a truncated fetch as "no new jobs". A daily cap is
-the most ordinary way a fetch gets truncated in the managed tier, and it is the
-one case where the truncation is expected — which is exactly why it needs its
-own wording. "Results are partial" invites the user to assume a bug; "your
-plan's daily limit was reached, 290 postings not fetched" is a fact they can
-act on, by waiting a day or by raising the cap.
+spec 6.2 forbids presenting a truncated fetch as "no new jobs". "Results are
+partial" invites the user to assume a bug; "89 of 90 could not be read this
+run" is a fact they can act on.
 """
 import pytest
 
@@ -25,13 +22,13 @@ def conn(tmp_path):
 
 
 def job(jid):
-    return Job(provider="theirstack", provider_job_id=jid,
+    return Job(provider="jobboard", provider_job_id=jid,
                title="Head of Strategy", company="Acme",
                description_text="A strategy role.")
 
 
 class StubProvider(FeedProvider):
-    name = "theirstack"
+    name = "jobboard"
 
     def __init__(self, result):
         self.result = result
@@ -62,19 +59,10 @@ def test_a_complete_fetch_has_no_shortfall():
     assert r.shortfall is None
 
 
-def test_capped_names_the_cap_and_the_numbers():
-    r = FetchResult(jobs=[job(str(i)) for i in range(50)], pages_fetched=1,
-                    exhausted=False, matched=340, not_fetched=290, capped=True)
-    s = r.shortfall
-    assert "daily posting limit" in s
-    assert "340" in s and "50" in s
-
-
-def test_partial_without_a_cap_does_not_blame_the_plan():
+def test_a_partial_read_states_its_numbers():
     r = FetchResult(jobs=[job("a")], pages_fetched=1, exhausted=False,
-                    matched=90, not_fetched=89, capped=False)
+                    matched=90, not_fetched=89)
     s = r.shortfall
-    assert "posting limit" not in s
     assert "89" in s and "90" in s
 
 
@@ -83,31 +71,7 @@ def test_unpaginated_still_reports_even_when_unsized():
     assert r.shortfall == "not all matching jobs could be read this run"
 
 
-def test_matched_none_is_not_treated_as_zero():
-    """`None` means the provider did not size the query. A run that prints 0
-    there would claim the query matched nothing, which is the exact error
-    spec 6.2 exists to stop."""
-    r = FetchResult(jobs=[job("a")], pages_fetched=1, exhausted=False,
-                    not_fetched=5, capped=True, matched=None)
-    assert "?" in r.shortfall
-    assert " 0 matching" not in r.shortfall
-
-
 # --- and it has to reach the run --------------------------------------------
-
-def test_a_capped_run_is_not_reported_as_clean(conn):
-    provider = StubProvider(FetchResult(
-        jobs=[job("a")], pages_fetched=1, exhausted=False,
-        matched=340, not_fetched=339, capped=True, credits_estimate=1))
-
-    out = run_morning(conn, provider, [Q], RULES, fit_brief="b", factsheet="f",
-                      send=_send)
-
-    assert out.fetch_errors, "a capped run must carry a reported shortfall"
-    assert any("posting limit" in e and "340" in e for e in out.fetch_errors), \
-        f"the cap must be named with its numbers, got {out.fetch_errors}"
-    assert not out.complete, "a capped run is never a complete run"
-
 
 def test_an_uncapped_complete_run_stays_clean(conn):
     provider = StubProvider(FetchResult(

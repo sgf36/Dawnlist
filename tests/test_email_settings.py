@@ -25,14 +25,15 @@ def conn(tmp_path):
     c.close()
 
 
-def test_email_panel_shows_the_heading(qapp, conn):
+def test_email_panel_shows_both_headings(qapp, conn):
+    """The account, then the job-alert folder read with it."""
     from app.ui.email_settings import EmailPanel
 
     panel = EmailPanel(conn=conn)
     headings = [lbl for lbl in panel.findChildren(QLabel)
                 if lbl.objectName() == "stepHeading"]
-    assert len(headings) == 1
-    assert headings[0].text()
+    assert len(headings) == 2
+    assert all(h.text() for h in headings)
     panel.close()
 
 

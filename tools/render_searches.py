@@ -1,7 +1,7 @@
 """Render the Searches panel to a PNG for the Store screenshot set.
 
 The 1.1.6 feature set lives here: CSV import/export, description keywords,
-search type selectors, last-run dates, test connection, and criteria guide
+search type selectors, last-run dates and criteria guide
 export. A screenshot that shows none of these is a listing for the version
 before this one.
 
@@ -106,7 +106,6 @@ def build_searches(*, size=None):
         where_saver=lambda text: None,
         guide_exporter=lambda: None,
         guide_importer=lambda path: None,
-        connection_tester=lambda: None,
     )
 
     # Show "Title and description" so the description keywords field is
@@ -119,13 +118,13 @@ def build_searches(*, size=None):
     # Scroll so the searches panel is prominent — past the API key panel.
     # ensureWidgetVisible scrolls just enough that the widget's top appears;
     # we want it near the top of the viewport. Then nudge down a little more
-    # so the bottom buttons (test connection) are fully visible.
+    # so the bottom buttons are fully visible.
     win.scroll.ensureWidgetVisible(panel, 0, 0)
 
     for _ in range(12):
         QApplication.instance().processEvents()
 
-    # Push the viewport down a bit further so CSV/guide/test-connection
+    # Push the viewport down a bit further so the CSV and guide
     # buttons are all visible rather than clipped at the foot.
     sb = win.scroll.verticalScrollBar()
     sb.setValue(sb.value() + 60)

@@ -439,7 +439,7 @@ def test_the_searches_step_switches_a_seed_on(qapp):
     page.load([("hotel asset management", ["hotel asset management"], [], False),
                ("three kinds investment", ["three kinds investment"], [], False)])
     assert not page.any_enabled
-    assert "quiet" in page.note.text(), "it must say what nothing-on means"
+    assert "every job alert" in page.note.text(), "it must say what nothing-on means"
 
     page._rows[0][1].setChecked(True)
     assert page.any_enabled
@@ -449,14 +449,13 @@ def test_the_searches_step_switches_a_seed_on(qapp):
 
 
 def test_no_location_means_no_search_can_be_switched_on(qapp):
-    """A search with no location looks across the whole world, and every
-    posting it returns is paid for."""
+    """A search with no location would set up alerts for the whole world."""
     from app.ui.onboarding import SearchesPage
 
     page = SearchesPage()
     page.load([("hotel asset manager", ["hotel asset manager"], [], False)], where="")
     assert not page._rows[0][1].isEnabled()
-    assert "whole world" in page.note.text()
+    assert "where you want the job to be based" in page.note.text()
 
     page.load([("hotel asset manager", ["hotel asset manager"], [], False)],
               where="London, GB")
@@ -518,20 +517,20 @@ def test_an_unreachable_feed_does_not_trap_the_user_on_the_last_screen(qapp):
     page.close()
 
 
-def test_the_gate_names_an_unpaid_subscription_rather_than_a_quiet_market(qapp):
-    """The screen said the same thing whether the market was quiet or nothing
-    had been bought, and on a fresh install the second is far commoner."""
+def test_the_gate_names_a_missing_source_rather_than_a_quiet_market(qapp):
+    """The screen said the same thing whether the market was quiet or no
+    source was set up, and on a fresh install the second is far commoner."""
     from app.onboarding.calibration import CalibrationSample
     from app.ui.onboarding import CalibrationPage
 
     page = CalibrationPage()
-    page.load(CalibrationSample([], no_feed="No licence key found."))
-    assert "no subscription or access code" in page.blockers_label.text()
+    page.load(CalibrationSample([], no_feed="No job-alert folder is chosen yet."))
+    assert "No job-alert folder is chosen yet." in page.blockers_label.text()
     assert page.btn_finish.isEnabled(), "and it still must not trap anyone"
 
     # POSITIVE CONTROL: a sample that is simply short still reads as one.
     page.load(CalibrationSample([]))
-    assert "no subscription" not in page.blockers_label.text()
+    assert "No job-alert folder" not in page.blockers_label.text()
     page.close()
 
 
@@ -938,7 +937,7 @@ def test_fetching_the_calibration_sample_does_not_happen_on_the_ui_thread(
     w._next()
 
     assert w.stack.currentIndex() == STEP_CALIBRATION
-    assert "Fetching" in w.calibration.blockers_label.text()
+    assert "Reading your job alerts" in w.calibration.blockers_label.text()
     assert not w.btn_back.isEnabled(), "Back mid-fetch lands the answer nowhere"
     settle(lambda: not w._sampling, what="the fetch")
 

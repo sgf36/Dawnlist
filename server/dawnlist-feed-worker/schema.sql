@@ -1,8 +1,9 @@
--- Dawnlist feed Worker — D1 schema, for a FRESH database only.
+-- Dawnlist licensing Worker (dawnlist-feed-worker) — D1 schema, for a FRESH
+-- database only.
 --
--- Metering only. This database holds counts, licences and provider flags; it
--- never holds job descriptions, CVs, queries with personal text, or anything
--- else that would make the store privacy labels a lie.
+-- Licences, codes, store transactions and counts; it never holds job
+-- descriptions, CVs, personal text, or anything else that would make the store
+-- privacy labels a lie.
 --
 -- FRESH INSTALL vs EXISTING DATABASE. This file is the whole schema as it
 -- stands after every file in migrations/, and it is safe to run twice: every
@@ -24,18 +25,16 @@ CREATE TABLE IF NOT EXISTS licences (
     status               TEXT NOT NULL DEFAULT 'active'
                          CHECK (status IN ('active','expired','refunded','suspended')),
     paddle_subscription_id TEXT,
-    -- Per-licence fair-use caps. NULL falls back to the Worker's defaults, so
-    -- a single licence can be raised without a deploy.
+    -- Per-licence caps for the search 2.0 removed. Nothing in the Worker reads
+    -- or writes them any more; kept because dropping a column is irreversible
+    -- and a nullable one costs nothing (see migration 015).
     max_postings_per_day  INTEGER,
     max_refreshes_per_day INTEGER,
     max_saved_queries     INTEGER,
     created_at           TEXT NOT NULL DEFAULT (datetime('now')),
     expires_at           TEXT,
-    -- Which plan the licence is on. The CAPS are the enforced truth (the
-    -- columns above); this records WHICH plan set them, so support can answer
-    -- "what am I paying for?" without reverse-engineering it from three cap
-    -- numbers, and so a plan whose caps are later revised can be found and
-    -- re-applied.
+    -- Which plan the licence is on, as /v1/licence returns it, so support can
+    -- answer "what am I paying for?" in one query.
     --
     -- Nullable deliberately: licences issued before plans existed have no
     -- answer, and inventing 'standard' for them would assert something nobody
@@ -43,7 +42,7 @@ CREATE TABLE IF NOT EXISTS licences (
     plan                 TEXT,
     -- Set when a Paddle event's price id matched nothing configured, so the
     -- licence took the fallback plan. A row with this set is a customer who may
-    -- be on the wrong caps, and it is the only way to find them later — the
+    -- be on the wrong plan, and it is the only way to find them later — the
     -- webhook logs counts, not payloads, so the event itself is gone.
     plan_unmatched       INTEGER NOT NULL DEFAULT 0,
     -- Whether the licence email went out: 'pending' from issue until delivery
@@ -69,43 +68,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS licences_by_subscription
 -- licences.max_tokens_per_day; nothing reads or writes them, and a fresh
 -- install does not create them.
 
-CREATE TABLE IF NOT EXISTS usage_daily (
-    licence_key TEXT NOT NULL REFERENCES licences(licence_key) ON DELETE CASCADE,
-    day         TEXT NOT NULL,
-    refreshes   INTEGER NOT NULL DEFAULT 0,
-    -- Postings RETURNED, which is the billable unit: 1 credit = 1 job.
-    -- Instrumented from day one so the dataset crossover (~1M records/month)
-    -- is a measurement, not a guess.
-    --
-    -- CORRECTED 2026-09-08: this said "roughly 330 daily-active users", which
-    -- came from dividing 1M by the build handoff's ASSUMED 3,000 credits per
-    -- user per month. Measured consumption is ~15,400 (a comprehensive daily
-    -- delta is ~513 postings), so the crossover is nearer **65 daily-active
-    -- users** — five times sooner. Believing 330 would keep the product on
-    -- per-credit API pricing long past the point where bulk delivery is
-    -- cheaper, which is exactly the decision this column exists to inform.
-    postings    INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (licence_key, day)
-);
--- Not deleted on a fixed age by the retention purge: the privacy policy keeps
--- usage counts while a licence is active and for twelve months after it ends.
+-- usage_daily (per-licence daily counts) was dropped by migration 015: 2.0
+-- meters nothing, and the privacy policy says the servers hold only the
+-- licence record.
 
--- The kill switch and failover order. Changing a row here swaps or disables a
--- provider with no app release — this is the whole point of the abstraction.
-CREATE TABLE IF NOT EXISTS providers (
-    name     TEXT PRIMARY KEY,
-    enabled  INTEGER NOT NULL DEFAULT 1,
-    priority INTEGER NOT NULL DEFAULT 100,
-    note     TEXT
-);
-
-INSERT INTO providers (name, enabled, priority, note) VALUES
-    ('theirstack', 1, 10, 'Primary. P0 gate: cohort A 23/23, cohort B 18/22.')
-ON CONFLICT(name) DO NOTHING;
-
-INSERT INTO providers (name, enabled, priority, note) VALUES
-    ('linkedin', 0, 20, 'Job Library API (Ad Library). Paid/sponsored posts only. Token expires ~60 days.')
-ON CONFLICT(name) DO NOTHING;
+-- `providers` (the search kill switch and failover order) was dropped by
+-- migration 015 when 2.0 removed the search it governed.
 
 -- Webhook idempotency. Paddle retries on any non-2xx, and a retry that issues a
 -- SECOND licence for one payment is worse than a missed one: the customer holds

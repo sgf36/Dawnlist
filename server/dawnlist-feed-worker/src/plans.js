@@ -1,107 +1,34 @@
 /**
- * The plan catalogue — what a subscription buys, in one place.
+ * The plan catalogue — which plans exist and how a Paddle price maps to one.
  *
- * WHY THIS FILE EXISTS AT ALL
- * ---------------------------
- * Before it, `handlePaddleWebhook` issued a licence and set `tier`, but never
- * set `max_postings_per_day`. Every licence therefore fell back to the
- * Worker's 700/day anti-abuse default, and paying more bought nothing. The
- * schema had per-licence cap columns from the start and nothing ever wrote to
- * them — a table read but never written, which is exactly the blind spot the
- * wiring audit is for.
- *
- * THE CAP UNIT IS POSTINGS FETCHED. Never assessed. The billable event is the
- * fetch (1 credit = 1 job returned) and it happens before the free local
- * screen runs, so capping the downstream stage would govern about a tenth of
- * variable cost. `index.js` explains this at length; do not re-express a plan
- * in assessed postings because it reads better in marketing.
- *
- * WHY THE CAPS ARE HERE AND NOT IN THE APP
- * ----------------------------------------
- * A client-side cap on a desktop application is a suggestion. These values are
- * written to D1 at purchase and enforced server-side on every request.
+ * WHAT A PLAN IS NOW. Until 2.0 a plan carried daily posting and refresh caps
+ * for the job search this Worker proxied. That search is gone (2.0 reads
+ * postings the user brings), so a plan is now just a NAME: it is written to
+ * `licences.plan`, returned by `/v1/licence`, shown in the app, and chosen in
+ * the admin console when a code is minted. The names must stay spelt exactly
+ * as `app/core/admin.py` PLANS spells them.
  *
  * WHY PRICE IDS COME FROM env, NOT FROM THIS FILE
  * -----------------------------------------------
  * Paddle sandbox and production issue different price ids for the same
  * product. Hardcoding either one means the webhook silently assigns the
  * fallback plan in the other environment — a customer pays for Global and
- * receives Standard, with nothing in the logs saying so. So the ids are
+ * is recorded as Standard, with nothing in the logs saying so. So the ids are
  * configuration and the plans are code.
  */
 
 /**
  * `key` is what goes in `licences.plan` and what the app displays.
  *
- * `maxPostingsPerDay` is the whole product difference between the two SOLD
- * plans. The refresh and saved-query numbers are anti-abuse limits, not the
- * thing being sold, and they move together.
- *
- * `priceEnv` names the variable holding the plan's Paddle price ids, and a
- * price being configured there is what puts the plan in the ladder `/v1/plan`
- * returns — which the app renders as "the Global plan covers 2,500 a day". A
- * plan nobody can buy must never appear there. This used to be a hand-set
- * `sellable: true`, and Global carried it while PADDLE_PRICE_GLOBAL was
- * deliberately unset, so the app offered an upgrade that no checkout could
- * sell. Deriving it from the configured price means the ladder and the
- * checkout cannot disagree. A plan with no `priceEnv` (trial, owner) is never
- * offered, so a new internal plan is excluded by default rather than by
- * remembering.
+ * `priceEnv` names the variable holding the plan's Paddle price ids. A plan
+ * with no `priceEnv` (trial, owner) can only be had from a code.
  */
 export const PLANS = {
-  /**
-   * Sized from measurement, not from a price. A comprehensive single-region
-   * search measures ~513 postings fetched per day, so 700 clears it with
-   * headroom and the cap does not quietly become the thing that decides
-   * coverage. A user on this plan searching one country should never see a
-   * cap message at all — if they do, the number is wrong, not the user.
-   *
-   * Refreshes are 2× saved queries so the scheduled run + one manual "Run
-   * now" never binds. The postings cap is the real cost control.
-   */
-  standard: {
-    key: 'standard',
-    priceEnv: 'PADDLE_PRICE_STANDARD',
-    maxPostingsPerDay: 700,
-    maxRefreshesPerDay: 20,
-    maxSavedQueries: 10,
-  },
+  standard: { key: 'standard', priceEnv: 'PADDLE_PRICE_STANDARD' },
+  global:   { key: 'global',   priceEnv: 'PADDLE_PRICE_GLOBAL' },
 
-  /**
-   * For sweeps that span many countries.
-   *
-   * PROVISIONAL — the ceiling is an estimate and is the one number in this
-   * file that has not been measured. A single-region comprehensive day is
-   * ~513 fetched; a global sweep multiplies that by the number of regions
-   * actually queried, and nobody has yet run one to see. 2,500 is roughly
-   * five regions' worth and is deliberately generous, because a cap that
-   * binds on the plan sold as "global" would be the same mistake as capping
-   * coverage to defend a low price.
-   *
-   * MEASURE THIS BEFORE LAUNCH: run a real multi-region sweep, read
-   * `usage_daily.postings`, and set the number from what comes back. The
-   * value is a D1 column, so correcting it is an UPDATE and not a release.
-   */
-  global: {
-    key: 'global',
-    priceEnv: 'PADDLE_PRICE_GLOBAL',
-    maxPostingsPerDay: 2500,
-    maxRefreshesPerDay: 60,
-    maxSavedQueries: 30,
-  },
-
-  /**
-   * A 24-hour trial. Enough to run one morning sweep and see the product
-   * work, too short to farm. The caps are deliberately smaller than
-   * standard: a trial demonstrates the mechanism, and the 24-hour window
-   * limits credit exposure to 30 postings.
-   */
-  trial: {
-    key: 'trial',
-    maxPostingsPerDay: 30,
-    maxRefreshesPerDay: 6,
-    maxSavedQueries: 3,
-  },
+  /** A 24-hour trial, from a code. See TRIAL_LICENCE_DAYS. */
+  trial:    { key: 'trial' },
 
   /**
    * The developer's own licence. NOT SOLD, and not an upgrade anyone is
@@ -111,47 +38,16 @@ export const PLANS = {
    * without buying it. Every route to that is worse than this one: a build
    * flag would have to be kept out of every released package and would fail
    * open the day someone forgot; a hardcoded key in the client is a key that
-   * ships to everyone; and paying for your own software to satisfy a gate you
-   * wrote is absurd. A licence row with a distinct plan name is auditable —
+   * ships to everyone. A licence row with a distinct plan name is auditable —
    * `SELECT * FROM licences WHERE plan = 'owner'` answers "who is not paying,
    * and why" in one query — and it is revocable like any other.
-   *
-   * WHY IT IS CAPPED AT ALL, given he is the one being restricted.
-   * The cap is not there to restrain him; it is there to bound a mistake. A
-   * loop that re-fetches without `excludeJobIds`, or a test left running
-   * overnight, spends REAL feed credits against his own subscription. 2,000 a
-   * day is about four comprehensive single-region days, which is ample for
-   * dogfooding and testing, and it turns "an accident cost the month's
-   * allowance" into "an accident cost a day of it". Uncapped would have made
-   * the owner licence the only unbounded spender in the system.
-   *
-   * Raising it needs no deploy — the caps live in D1 columns on the licence
-   * row, so it is an UPDATE.
    */
-  owner: {
-    key: 'owner',
-    maxPostingsPerDay: 2000,
-    maxRefreshesPerDay: 200,
-    maxSavedQueries: 100,
-  },
+  owner:    { key: 'owner' },
 };
 
 /** The price ids configured for one plan in this environment. */
 function priceIds(env, name) {
   return String(env?.[name] || '').split(',').map((s) => s.trim()).filter(Boolean);
-}
-
-/**
- * The plans a customer can buy IN THIS ENVIRONMENT, smallest first.
- *
- * This is what the app renders as an upgrade ladder, so it takes `env`: a plan
- * is only purchasable where a price exists for it, and sandbox and production
- * configure different ones.
- */
-export function sellablePlans(env = {}) {
-  return Object.values(PLANS)
-    .filter((p) => p.priceEnv && priceIds(env, p.priceEnv).length > 0)
-    .sort((a, b) => a.maxPostingsPerDay - b.maxPostingsPerDay);
 }
 
 /** What an unrecognised or absent plan falls back to. */
@@ -160,9 +56,8 @@ export const FALLBACK_PLAN = 'standard';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * How long a trial licence works after it is issued. One day: enough to run
- * the morning sweep once and see the product work, short enough that farming
- * codes is not worth the effort (one day at standard caps = 700 postings max).
+ * How long a trial licence works after it is issued. One day: enough to see
+ * the product work, short enough that farming codes is not worth the effort.
  */
 export const TRIAL_LICENCE_DAYS = 1;
 
@@ -232,7 +127,7 @@ export function planForPriceId(env, priceId) {
  * Returns `{ plan, matched }`. `matched: false` means no price id in the
  * event matched anything configured, and the caller is getting the fallback.
  * That distinction is the point: silently defaulting is how a Global customer
- * ends up on Standard caps with nothing anywhere recording that it happened.
+ * ends up recorded as Standard with nothing anywhere recording that it happened.
  */
 export function planForEvent(env, event) {
   const items = event?.data?.items || [];
@@ -244,13 +139,7 @@ export function planForEvent(env, event) {
   return { plan: FALLBACK_PLAN, matched: false, priceId: null };
 }
 
-/** The caps to write to D1 for a plan. Unknown plans get the fallback. */
-export function capsFor(planKey) {
-  const plan = PLANS[planKey] || PLANS[FALLBACK_PLAN];
-  return {
-    plan: plan.key,
-    max_postings_per_day: plan.maxPostingsPerDay,
-    max_refreshes_per_day: plan.maxRefreshesPerDay,
-    max_saved_queries: plan.maxSavedQueries,
-  };
+/** The plan to write to D1 for a plan key. Unknown plans get the fallback. */
+export function planKeyFor(planKey) {
+  return (PLANS[planKey] || PLANS[FALLBACK_PLAN]).key;
 }

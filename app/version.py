@@ -28,7 +28,7 @@ from __future__ import annotations
 import os
 
 #: The marketing version. Bump this and nothing else.
-VERSION = "1.6.2"
+VERSION = "2.0.0"
 
 
 def marketing_version() -> str:

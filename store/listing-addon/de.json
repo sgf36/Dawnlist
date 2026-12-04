@@ -1,4 +1,4 @@
 {
   "name": "Dawnlist Monatsabo",
-  "description": "Schaltet einen Monat lang Dawnlists Job-Feed, Anzeigenbewertungen und Nachrichtenentwürfe frei. Verlängert sich monatlich bis zur Kündigung. Eigener Anthropic-API-Schlüssel nötig."
+  "description": "Schaltet einen Monat lang den täglichen Durchlauf von Dawnlist frei – Ihre Job-Alerts lesen, jede Anzeige anhand Ihres Suchprofils bewerten und Ihre Nachrichten entwerfen. Verlängert sich monatlich bis zur Kündigung. Ein eigener Anthropic-API-Schlüssel ist weiterhin nötig."
 }

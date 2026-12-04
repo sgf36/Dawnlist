@@ -36,7 +36,7 @@ def test_no_english_string_promises_a_morning_run(key, text):
     ("onboarding.calibration_body", "the next run"),
     ("onboarding.searches_off", "the daily run"),
     ("searches.body", "daily run"),
-    ("searches.switched_on", "each daily run"),
+    ("alerts.body", "each daily run"),
     ("settings.subscribe_done", "the next daily run"),
     ("schedule.body", "once a day"),
 ])

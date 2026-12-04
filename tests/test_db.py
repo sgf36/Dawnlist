@@ -17,7 +17,7 @@ def conn(tmp_path):
 def _job(conn, jid="1", company="Acme", title="Strategy Lead"):
     return conn.execute(
         "INSERT INTO jobs(provider, provider_job_id, title, company) "
-        "VALUES('theirstack',?,?,?)", (jid, title, company)).lastrowid
+        "VALUES('jobboard',?,?,?)", (jid, title, company)).lastrowid
 
 
 # -- invariant 13 / spec 6.5 ------------------------------------------------
@@ -139,8 +139,8 @@ def test_rejections_have_no_expiry_column(conn):
 
 
 def test_seen_jobs_roll_off_but_decisions_do_not(conn):
-    conn.execute("INSERT INTO seen_jobs VALUES('theirstack','old','2020-01-01T00:00:00+00:00')")
-    conn.execute("INSERT INTO seen_jobs VALUES('theirstack','new','2999-01-01T00:00:00+00:00')")
+    conn.execute("INSERT INTO seen_jobs VALUES('jobboard','old','2020-01-01T00:00:00+00:00')")
+    conn.execute("INSERT INTO seen_jobs VALUES('jobboard','new','2999-01-01T00:00:00+00:00')")
     jid = _job(conn, "z")
     conn.execute("INSERT INTO decisions(job_id, kind, decided_at) "
                  "VALUES(?, 'reject', '2020-01-01')", (jid,))
@@ -323,7 +323,7 @@ def test_old_undecided_descriptions_are_cleared_and_everything_else_kept(conn):
         return conn.execute(
             "INSERT INTO jobs(provider, provider_job_id, title, company, "
             "description_text, first_seen_run, screen_verdict) "
-            "VALUES('theirstack', ?, 't', 'c', 'The full text.', ?, ?)",
+            "VALUES('jobboard', ?, 't', 'c', 'The full text.', ?, ?)",
             (jid, run, verdict)).lastrowid
 
     posting("old-out", old, "unlikely")

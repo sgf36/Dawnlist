@@ -7,38 +7,25 @@ what the window should be reading. This reduces both to one small value the
 window turns into a translated sentence.
 
 The categories are the ones the user can do something different about: set
-something up, pay, fix a key, wait for the feed's day to roll over, or try
-again. Folding them together is how "nothing happened" ends up as the only
+something up, pay, fix a key, or try again. Folding them together is how "nothing happened" ends up as the only
 message anyone sees.
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 COMPLETE = "complete"
 PARTIAL = "partial"
-#: The Worker's per-UTC-day refresh allowance is used up.
-LIMIT = "limit"
 FETCH_FAILED = "fetch_failed"
 NOT_CONFIGURED = "not_configured"
 NOT_ENTITLED = "not_entitled"
 KEY = "key"
 ERROR = "error"
 
-#: The Worker's fallback allowance (`DEFAULTS.maxRefreshesPerDay` in its
-#: index.js), used only when its refusal does not state the number. Every sold
-#: plan states it; this keeps the sentence true for a licence that does not.
-DEFAULT_REFRESHES_PER_DAY = 3
-
-REFRESH_CAP = "refresh_cap"
-
-
 @dataclass(frozen=True)
 class RunReport:
     kind: str
     detail: str = ""
-    refreshes_per_day: int | None = None
     #: What the run actually did, so a run that "completed" without reading
     #: anything can say so. Zero everywhere means the figures were not
     #: measured (an error before a run existed), not that nothing happened.
@@ -68,14 +55,8 @@ class RunReport:
         return self.kind == COMPLETE
 
 
-def _refreshes_stated(message: str | None) -> int:
-    # "Daily refresh cap reached (3)" — the number is the licence's own.
-    found = re.search(r"\((\d+)\)", message or "")
-    return int(found.group(1)) if found else DEFAULT_REFRESHES_PER_DAY
-
-
 #: What each provider is called to the person reading the banner.
-PROVIDER_LABELS = {"linkedin": "LinkedIn Jobs", "theirstack": "the main job feed"}
+PROVIDER_LABELS = {"mailbox": "your job-alert folder"}
 
 
 def _measured(outcome) -> dict:
@@ -93,14 +74,6 @@ def _measured(outcome) -> dict:
 def report_from_outcome(outcome) -> RunReport:
     fetched = list(outcome.fetch.values())
     facts = _measured(outcome)
-    capped = [r for r in fetched if r.refusal == REFRESH_CAP]
-    if capped:
-        # Named even when other searches got through. The rest of today's
-        # searches did not run, and the fix — waiting for the UTC day — is
-        # different from anything a partial fetch would suggest.
-        return RunReport(LIMIT, detail=capped[0].error or "",
-                         refreshes_per_day=_refreshes_stated(capped[0].error),
-                         **facts)
     if fetched and all(not r.ok for r in fetched):
         return RunReport(FETCH_FAILED, detail=outcome.fetch_errors[0], **facts)
     if not outcome.complete:

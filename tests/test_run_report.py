@@ -7,11 +7,10 @@ import pytest
 from app.core import db
 from app.core.api_key import KeyProblem
 from app.core.entitlement import NotEntitled
-from app.core.run_report import (COMPLETE, ERROR, FETCH_FAILED, KEY, LIMIT,
+from app.core.run_report import (COMPLETE, ERROR, FETCH_FAILED, KEY,
                                  NOT_CONFIGURED, NOT_ENTITLED, PARTIAL,
                                  report_from_error, report_from_outcome)
 from app.feed.base import FetchResult
-from app.feed.managed import ManagedProvider
 from app.main import NotConfigured, main, run_daily_search_on_worker
 from tests.test_main import Stub, job, ok, seed, strong_send
 
@@ -33,10 +32,6 @@ def add_query(conn, label):
                  "VALUES(?,?,'x')",
                  (label, json.dumps({"titles": [label], "countries": ["GB"]})))
     conn.commit()
-
-
-def refused(message="Daily refresh cap reached (3)"):
-    return FetchResult(jobs=[], error=message, refusal="refresh_cap")
 
 
 def no_real_key(monkeypatch):
@@ -69,14 +64,6 @@ def outcome_of(conn, provider):
 
 # -- the Worker's refusal travels as a code, not only as prose --------------
 
-def test_the_worker_refusal_code_is_kept(monkeypatch):
-    prov = ManagedProvider("DAWN-TEST-KEY", base="https://example.invalid")
-    monkeypatch.setattr(prov, "_call", lambda *a, **k: (429, {
-        "error": "refresh_cap", "message": "Daily refresh cap reached (3)"}))
-    from app.feed.base import SearchQuery
-    assert prov.search(SearchQuery(label="q")).refusal == "refresh_cap"
-
-
 # -- outcomes ---------------------------------------------------------------
 
 def test_a_clean_run_is_complete(conn):
@@ -84,49 +71,23 @@ def test_a_clean_run_is_complete(conn):
     assert report_from_outcome(outcome_of(conn, Stub(ok([job("a")])))).kind == COMPLETE
 
 
-def test_the_refresh_limit_is_named_with_its_number(conn):
-    seed(conn)
-    report = report_from_outcome(outcome_of(conn, Stub(refused(
-        "Daily refresh cap reached (6)"))))
-    assert report.kind == LIMIT
-    assert report.refreshes_per_day == 6
-
-
-def test_the_limit_is_named_even_when_an_earlier_search_got_through(conn):
-    """The fourth search on a three-refresh plan is refused while the first
-    three succeed. That is still the limit, not an ordinary partial run."""
-    seed(conn)
-    add_query(conn, "zz later search")
-    report = report_from_outcome(outcome_of(conn, PerQuery({
-        "strategy": ok([job("a")]), "zz later search": refused()})))
-    assert report.kind == LIMIT
-    assert report.refreshes_per_day == 3
-
-
-def test_an_unstated_limit_falls_back_to_the_workers_default(conn):
-    seed(conn)
-    report = report_from_outcome(outcome_of(conn, Stub(refused("Daily limit reached"))))
-    assert (report.kind, report.refreshes_per_day) == (LIMIT, 3)
-
-
-def test_a_different_fetch_failure_is_not_called_the_limit(conn):
-    """Positive control for the one above: an outage is not a spent allowance,
-    and telling someone to wait until midnight UTC for an outage is wrong."""
+def test_an_unreadable_alert_folder_is_a_failed_fetch(conn):
+    """A mail server that refuses is named as the cause, never a quiet day."""
     seed(conn)
     report = report_from_outcome(outcome_of(conn, Stub(FetchResult(
-        jobs=[], error="Could not reach the Dawnlist feed service."))))
+        jobs=[], error="Could not reach the mail server."))))
     assert report.kind == FETCH_FAILED
     assert "Could not reach" in report.detail
 
 
 def test_a_partial_fetch_is_partial_and_says_why(conn):
+    """More alerts than one run reads: what was read is kept and the rest
+    is named, never folded into a clean run."""
     seed(conn)
-    add_query(conn, "zz later search")
-    report = report_from_outcome(outcome_of(conn, PerQuery({
-        "strategy": ok([job("a")]),
-        "zz later search": FetchResult(jobs=[], error="provider timed out")})))
+    report = report_from_outcome(outcome_of(conn, Stub(FetchResult(
+        jobs=[job("a")], pages_fetched=1, exhausted=False))))
     assert report.kind == PARTIAL
-    assert "provider timed out" in report.detail
+    assert "not all matching jobs could be read" in report.detail
 
 
 # -- refusals ---------------------------------------------------------------
@@ -198,18 +159,6 @@ def _cli(tmp_path, monkeypatch, provider, capsys):
     no_real_key(monkeypatch)
     code = main(["--run-once", "--db", str(path)])
     return code, capsys.readouterr().out
-
-
-def test_run_once_names_the_daily_limit(tmp_path, monkeypatch, capsys):
-    code, out = _cli(tmp_path, monkeypatch, Stub(refused()), capsys)
-    assert code == 1
-    assert "DAILY LIMIT" in out and "3 refreshes per UTC day" in out
-
-
-def test_run_once_says_nothing_about_a_limit_it_did_not_hit(tmp_path, monkeypatch, capsys):
-    code, out = _cli(tmp_path, monkeypatch, Stub(ok([job("a")])), capsys)
-    assert code == 0
-    assert "DAILY LIMIT" not in out
 
 
 def test_terms_not_agreed_gives_one_answer_the_user_can_act_on(conn, monkeypatch):

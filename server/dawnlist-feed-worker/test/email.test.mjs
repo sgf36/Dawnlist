@@ -87,17 +87,17 @@ await test('right-to-left languages set direction on the document', () => {
   }
 });
 
-console.log('the allowance');
+console.log('no daily allowance');
 
-await test('the posting allowance is filled in, not left as a placeholder', () => {
-  const mail = licenceEmail({ licenceKey: KEY, postingsPerDay: 700 });
-  assert.ok(!mail.html.includes('{count}'), 'a literal brace reaches a paying customer');
-  assert.ok(mail.text.includes('700'));
-});
-
-await test('no allowance means the sentence is omitted, not left empty', () => {
-  const mail = licenceEmail({ licenceKey: KEY });
-  assert.ok(!mail.html.includes('{count}'));
+await test('no language promises a daily posting allowance, which 2.0 removed', () => {
+  // The email used to state "up to {count} postings a day". From 2.0 there is
+  // no such allowance, so a sentence promising one would be untrue.
+  for (const code of Object.keys(EMAIL_STRINGS)) {
+    const mail = licenceEmail({ licenceKey: KEY, lang: code });
+    assert.ok(!mail.html.includes('{count}') && !mail.text.includes('{count}'),
+      `${code}: a literal placeholder reaches a paying customer`);
+    assert.equal(EMAIL_STRINGS[code].allowance, undefined, `${code} still has an allowance string`);
+  }
 });
 
 console.log('sending');

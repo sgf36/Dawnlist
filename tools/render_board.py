@@ -80,7 +80,7 @@ def _posting(conn, company):
                             locations_json, description_text, posted_at,
                             salary, url)
            VALUES(?,?,?,?,?,?,?,?,?)""",
-        ("theirstack", f"fixture-{company}", title, company,
+        ("jobboard", f"fixture-{company}", title, company,
          json.dumps([location]), "", posted, salary,
          f"https://example.invalid/jobs/{company.lower().replace(' ', '-')}"))
     return cur.lastrowid

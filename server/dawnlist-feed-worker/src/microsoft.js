@@ -6,7 +6,7 @@
  * --------------------------------------
  * `Windows.Services.Store` will happily tell the app it holds the add-on, and
  * that is good enough to decide what the WINDOW shows. It is not evidence: a
- * patched build can claim anything, and the feed is metered per licence. So
+ * patched build can claim anything, and a licence is a paid entitlement. So
  * the client sends a Store ID key — signed by the Store, not by us — and this
  * exchanges it with Microsoft's collections API. The app's opinion never
  * reaches here.
@@ -35,7 +35,7 @@
  * the listing, the pricing or a build. Apple offers no such grain, which is
  * why `tools/asc_offer_codes.py` runs on a laptop and this runs in Cloudflare.
  */
-import { capsFor } from './plans.js';
+import { planKeyFor } from './plans.js';
 import { newLicenceKey } from './paddle.js';
 
 const json = (body, status = 200) =>
@@ -222,7 +222,7 @@ export async function handleMicrosoft(request, env, { fetcher = fetch } = {}) {
   // so the old expression always fell through to the Store ID key -- which the
   // app mints afresh on every check and which expires after 30 days. Every
   // check therefore created a NEW licence row: one customer, many licences,
-  // caps counted per row, and a lapse that could never find the licence it
+  // and a lapse that could never find the licence it
   // should expire. `itemId` is Microsoft's identifier for this item among
   // the products this user owns.
   const userId = String(live?.itemId || live?.orderId || key).slice(0, 200);
@@ -284,16 +284,12 @@ export async function settleMicrosoft(env, { userId, entitled, status, expiresAt
     'SELECT licence_key FROM microsoft_transactions WHERE user_id = ?1'
   ).bind(userId).first();
 
-  const caps = capsFor('standard');
   await env.DB.prepare(
-    `INSERT INTO licences (licence_key, tier, status, plan,
-                           max_postings_per_day, max_refreshes_per_day,
-                           max_saved_queries, expires_at)
-     VALUES (?1, 'managed', 'active', ?2, ?3, ?4, ?5, ?6)
+    `INSERT INTO licences (licence_key, tier, status, plan, expires_at)
+     VALUES (?1, 'managed', 'active', ?2, ?3)
      ON CONFLICT(licence_key) DO UPDATE SET
        status = 'active', expires_at = excluded.expires_at`
-  ).bind(licenceKey, caps.plan, caps.max_postings_per_day,
-         caps.max_refreshes_per_day, caps.max_saved_queries, expiresAt).run();
+  ).bind(licenceKey, planKeyFor('standard'), expiresAt).run();
 
   return json({ ok: true, licence_key: licenceKey, expires_at: expiresAt, status });
 }
