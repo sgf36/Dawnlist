@@ -600,7 +600,7 @@ export const EMAIL_STRINGS = {
     "subject": "Ikhiye lakho lelayisensi le-Dawnlist",
     "preheader": "Namathisela lokhu ku-Izilungiselelo ukuze uvule uhlelo lokusebenza.",
     "heading": "Ikhiye lakho lelayisensi le-Dawnlist",
-    "thanks": "Siyabonga ngokubhalisa. Nasi ikhiye eliv​ula uhlelo lokusebenza.",
+    "thanks": "Siyabonga ngokubhalisa. Nasi ikhiye elivula uhlelo lokusebenza.",
     "to_use_heading": "Ukuyisebenzisa",
     "to_use_body": "Vula i-Dawnlist, uye ku-Settings, bese unamathisela ukhiye ensimini yelayisensi. Isebenza kuwo wonke amakhompyutha e-Windows onawo, kungakhathaliseki ukuthi ufake i-Dawnlist usuka kuwebhusayithi yethu noma kusuka ku-Microsoft Store. Ku-Mac, i-Dawnlist ithengwa nge-Mac App Store esikhundleni salokho, ngakho lo khiye awudingekile lapho.",
     "own_key": "Uzodinga futhi ikhiye lakho siqu le-Anthropic API — i-Dawnlist ifunda izikhangiso futhi ibhale imilayezo isebenzisa i-akhawunti yakho, hhayi eyethu, ngakho i-CV yakho nemiyalezo yakho ayifinyeleli ezinsizakalweni zethu zeseva. Uhlelo lokusebenza luzokuqondisa ekulifakeni ngesikhathi sokusetha.",

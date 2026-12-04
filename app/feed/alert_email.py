@@ -72,7 +72,7 @@ _CHROME_TITLE = re.compile(
     r"job alert|unsubscribe|update your)", re.I)
 
 _TAG = re.compile(r"<[^>]+>")
-_WS = re.compile(r"[ \t ]+")
+_WS = re.compile(r"[ \t00a0]+")
 
 
 @dataclass
