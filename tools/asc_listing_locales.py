@@ -119,7 +119,12 @@ def main() -> int:
     print(f"version {d['data'][0]['attributes']['versionString']} "
           f"({d['data'][0]['attributes']['appStoreState']})")
     st, ai = call("GET", f"apps/{APP}/appInfos")
-    aid = ai["data"][0]["id"]
+    # ONCE A VERSION HAS SHIPPED THERE ARE TWO appInfos: the live one, which
+    # Apple locks (409 "can not be modified in the current state"), and the
+    # one that travels with the version being prepared. Write the editable one.
+    editable = [x for x in ai["data"]
+                if x["attributes"].get("appStoreState") != "READY_FOR_SALE"]
+    aid = (editable or ai["data"])[0]["id"]
 
     have_ver = existing("appStoreVersionLocalizations", "appStoreVersions", vid)
     have_info = existing("appInfoLocalizations", "appInfos", aid)

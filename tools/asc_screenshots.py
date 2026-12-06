@@ -104,29 +104,33 @@ def upload_one(set_id: str, path: Path) -> tuple[bool, str]:
     return False, "still not COMPLETE after two minutes"
 
 
-def main() -> int:
-    argv = [a for a in sys.argv[1:] if a != "--replace"]
-    replace = "--replace" in sys.argv
-    src = Path(argv[0] if argv else "dist/mac-screenshots")
-    files = [src / f"{n}.png" for n in ORDER]
-    missing = [p.name for p in files if not p.exists()]
+#: Locales the screenshots job renders in their own language. Every other
+#: version localisation gets the English set: an empty set for a locale makes
+#: App Store Connect refuse the submission, and English shots beat none.
+#: zh renders Simplified, so zh-Hant takes English rather than the wrong script.
+LOCALISED = {"de-DE": "de", "es-ES": "es", "es-MX": "es", "fr-FR": "fr",
+             "fr-CA": "fr", "hi": "hi", "ja": "ja", "zh-Hans": "zh"}
+
+
+def shots_for(src: Path, locale: str) -> list[Path]:
+    sub = LOCALISED.get(locale)
+    base = src / sub if sub and (src / sub).is_dir() else src
+    return [base / f"{n}.png" for n in ORDER]
+
+
+def check(files: list[Path]) -> None:
+    missing = [str(p) for p in files if not p.exists()]
     if missing:
         sys.exit(f"missing: {', '.join(missing)} — render on a Mac first")
-
     from PIL import Image
-    wrong = [f"{p.name} is {Image.open(p).size}" for p in files
+    wrong = [f"{p} is {Image.open(p).size}" for p in files
              if Image.open(p).size != EXPECTED]
     if wrong:
         sys.exit("Apple requires every image in a set to be the declared "
                  f"size {EXPECTED[0]}x{EXPECTED[1]}:\n  " + "\n  ".join(wrong))
 
-    st, d = call("GET", f"apps/{APP}/appStoreVersions?limit=5")
-    vid = d["data"][0]["id"]
-    st, loc = call("GET", f"appStoreVersions/{vid}/appStoreVersionLocalizations")
-    lid = loc["data"][0]["id"]
-    print(f"version {d['data'][0]['attributes']['versionString']}, "
-          f"locale {loc['data'][0]['attributes']['locale']}")
 
+def fill(lid: str, locale: str, files: list[Path], replace: bool) -> int:
     st, sets = call("GET", f"appStoreVersionLocalizations/{lid}/appScreenshotSets")
     existing = [s for s in sets.get("data", [])
                 if s["attributes"].get("screenshotDisplayType") == DISPLAY_TYPE]
@@ -145,15 +149,14 @@ def main() -> int:
                 st2, _ = call("DELETE", f"appScreenshots/{shot['id']}")
                 if st2 not in (204, 200):
                     sys.exit(f"could not delete {shot['id']} -> {st2}")
-            print(f"removed {have} existing screenshot(s) from set {set_id}")
+            print(f"  removed {have} existing screenshot(s)")
         elif have >= len(files):
-            print(f"set already holds {have} screenshot(s) — nothing to do.")
-            print("Pass --replace to swap them for the ones in "
-                  f"{src}: a count is not a comparison, and this will not "
-                  "notice that the images are out of date.")
+            print(f"  already holds {have} — skipped (pass --replace to swap: "
+                  "a count is not a comparison)")
             return 0
-        else:
-            print(f"reusing set {set_id} ({have} already there)")
+        elif have:
+            sys.exit(f"{locale}: set {set_id} is half-filled ({have}); "
+                     "re-run with --replace rather than append out of order")
     else:
         st, d = call("POST", "appScreenshotSets", {
             "data": {"type": "appScreenshotSets",
@@ -162,18 +165,45 @@ def main() -> int:
                          "data": {"type": "appStoreVersionLocalizations",
                                   "id": lid}}}}})
         if st != 201:
-            sys.exit(f"creating the set -> {st}: {errs(d)}")
+            sys.exit(f"{locale}: creating the set -> {st}: {errs(d)}")
         set_id = d["data"]["id"]
-        print(f"created set {set_id}")
 
     ok = 0
     for p in files:
-        print(f"  {p.name:<22} ", end="", flush=True)
         good, why = upload_one(set_id, p)
-        print(why)
+        if not good:
+            print(f"  {p.name}: {why}")
         ok += good
-    print(f"\n{ok}/{len(files)} uploaded")
-    return 0 if ok == len(files) else 1
+    print(f"  {ok}/{len(files)} uploaded from {files[0].parent.name}")
+    return len(files) - ok
+
+
+def main() -> int:
+    argv = [a for a in sys.argv[1:] if not a.startswith("--")]
+    replace = "--replace" in sys.argv
+    only = next((a.split("=", 1)[1] for a in sys.argv
+                 if a.startswith("--locale=")), None)
+    src = Path(argv[0] if argv else "dist/mac-screenshots")
+
+    st, d = call("GET", f"apps/{APP}/appStoreVersions?limit=5")
+    vid = d["data"][0]["id"]
+    print(f"version {d['data'][0]['attributes']['versionString']}")
+    st, loc = call("GET", f"appStoreVersions/{vid}/appStoreVersionLocalizations"
+                          "?limit=50")
+    # WHY EVERY LOCALISATION. This once took loc["data"][0], which is whatever
+    # Apple lists first (pt-PT on 2026-12-06), so the primary en-GB page and
+    # every other locale were left with no screenshots and the run said 6/6.
+    plan = [(x["id"], x["attributes"]["locale"]) for x in loc["data"]
+            if not only or x["attributes"]["locale"] == only]
+    for _, locale in plan:
+        check(shots_for(src, locale))
+
+    failed = 0
+    for lid, locale in plan:
+        print(locale)
+        failed += fill(lid, locale, shots_for(src, locale), replace)
+    print(f"\n{len(plan)} locale(s), {failed} failed upload(s)")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

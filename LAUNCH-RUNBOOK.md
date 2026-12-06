@@ -173,7 +173,7 @@ Price ids are **not** secrets. Set them as plain vars so a misconfiguration is
 visible rather than hidden:
 
 ```
-PADDLE_PRICE_STANDARD = pri_...        # every id for the standard plan ($9.99 since 2.0)
+PADDLE_PRICE_STANDARD = pri_...        # history: Paddle refused Dawnlist (2026-09-15)
 ```
 
 Leave `PADDLE_PRICE_GLOBAL` unset — see step 4.
@@ -218,12 +218,11 @@ curl https://dawnlist-feed-worker.sgf36.workers.dev/health
 > The price id is committed in `wrangler.jsonc` and the Worker is
 > deployed with it. `PADDLE_PRICE_GLOBAL` remains deliberately unset.
 
-> **2.0 (2026-12-04): the price is now $9.99 a month.** Paddle prices cannot be
-> edited once used, so create a NEW $9.99 monthly price on the same product,
-> tax exclusive, quantity locked to 1, and put its id into
-> `PADDLE_PRICE_STANDARD` in `wrangler.jsonc` alongside the old one (so a key
-> already issued on $79 still verifies), then redeploy the Worker. Read
-> `server/dawnlist-feed-worker/DEPLOY-RUNBOOK.md` first. Spencer's action.
+> **2.0 (2026-12-04): the price is now $9.99 / £9.99 a month, and there is NO
+> Paddle step.** Paddle refused the Dawnlist domain as a job board on
+> 2026-09-11 and the appeal was refused on 2026-09-15, so Dawnlist sells only
+> through the Microsoft Store add-on and Apple's in-app subscription. Do not
+> create a Paddle price for it. The $79 Paddle price below is history.
 
 **One product, one price per month, recurring** (was $79; $9.99 since 2.0).
 
