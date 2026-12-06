@@ -1,11 +1,10 @@
 /**
- * Plans: what a purchase actually buys, and what an upgrade actually changes.
+ * Plans: what a purchase is recorded as, and what an upgrade changes.
  *
- * The bug this file exists to prevent is the one that was there: the webhook
- * set `tier` and never set the cap columns, so every licence fell back to the
- * Worker default and paying more bought nothing at all. Every test below
- * asserts on the CAP COLUMNS, not on the plan name, because the name is
- * decoration and the caps are what the request path enforces.
+ * Until 2.0 a plan carried daily caps for the job search this Worker proxied.
+ * That search is gone, so a plan is a name — but the name is still what
+ * `/v1/licence` returns and the app shows, so a purchase must record the plan
+ * it paid for and a plan change must move it.
  *
  * Runs against a real SQLite D1, so what is asserted is what the Worker's SQL
  * actually wrote rather than what a stub believed it wrote.
@@ -13,7 +12,7 @@
  * Run: node test/plans.test.mjs
  */
 import assert from 'node:assert';
-import { PLANS, capsFor, planForEvent, planForPriceId, sellablePlans } from '../src/plans.js';
+import { PLANS, planKeyFor, planForEvent, planForPriceId } from '../src/plans.js';
 import { makeD1 } from './d1.mjs';
 import { deliver } from './paddle-sign.mjs';
 
@@ -43,46 +42,23 @@ function subEvent(type, priceId, id = 'sub_1', eventId = `evt_${++seq}`) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// The ladder the app renders as "upgrade to ...". A plan nobody can buy must
-// never appear in it.
-// ---------------------------------------------------------------------------
-
-await test('the upgrade ladder offers only plans a customer can buy', () => {
-  const keys = sellablePlans(ENV).map((p) => p.key);
-  assert.deepEqual(keys, ['standard', 'global'],
-    'the ladder is the two priced plans, smallest ceiling first');
+await test('the plan names are the ones the admin console offers', () => {
+  // app/core/admin.py PLANS must spell these exactly, or a minted code names a
+  // plan this Worker does not know.
+  assert.deepEqual(Object.keys(PLANS).sort(), ['global', 'owner', 'standard', 'trial']);
 });
 
-await test('a plan with no price configured is not offered', () => {
-  assert.deepEqual(sellablePlans({ PADDLE_PRICE_STANDARD: 'pri_s' }).map((p) => p.key),
-    ['standard'], 'Global is not sold until a Global price exists');
-  assert.deepEqual(sellablePlans({}), []);
-});
-
-await test('trial is never offered as an upgrade', () => {
-  assert.ok(!sellablePlans(ENV).some((p) => p.key === 'trial'),
-    'a trial is granted by code, not bought; offering it is a support ticket');
-});
-
-await test('the owner plan exists, is capped, and is not for sale', () => {
+await test('the owner plan exists and is not for sale', () => {
   // Spencer must be able to run the shipped app on his own machines without
-  // buying it. The cap is not a restriction on him — it bounds a runaway loop
-  // spending real feed credits against his own subscription.
+  // buying it.
   assert.ok(PLANS.owner, 'the developer needs a licence that is not a purchase');
-  assert.ok(!sellablePlans(ENV).some((p) => p.key === 'owner'),
-    'advertising the developer allowance would offer a plan nobody can buy');
-  assert.ok(PLANS.owner.maxPostingsPerDay > PLANS.standard.maxPostingsPerDay,
-    'dogfooding must not be tighter than the plan being sold');
-  assert.ok(Number.isInteger(PLANS.owner.maxPostingsPerDay)
-    && PLANS.owner.maxPostingsPerDay > 0,
-    'uncapped would make the owner licence the only unbounded spender');
+  assert.equal(PLANS.owner.priceEnv, undefined, 'no Paddle price may map to it');
+  assert.equal(PLANS.trial.priceEnv, undefined, 'a trial is granted by code, not bought');
 });
 
-await test('capsFor writes the owner caps, not the standard fallback', () => {
-  const caps = capsFor('owner');
-  assert.equal(caps.plan, 'owner');
-  assert.equal(caps.max_postings_per_day, PLANS.owner.maxPostingsPerDay);
+await test('planKeyFor keeps a known plan and falls back for an unknown one', () => {
+  assert.equal(planKeyFor('owner'), 'owner');
+  assert.equal(planKeyFor('no_such_plan'), 'standard');
 });
 
 console.log('price id mapping');
@@ -112,19 +88,16 @@ await test('planForEvent reports whether it actually matched', () => {
 
 console.log('issuing');
 
-await test('a purchase writes the caps it paid for', async () => {
+await test('a purchase records the plan it paid for', async () => {
   const db = makeD1();
   await post(ENV, db, subEvent('subscription.created', 'pri_global_monthly'));
-  const row = licences(db)[0];
-  assert.equal(row.plan, 'global');
-  assert.equal(row.max_postings_per_day, PLANS.global.maxPostingsPerDay);
-  assert.equal(row.max_refreshes_per_day, PLANS.global.maxRefreshesPerDay);
+  assert.equal(licences(db)[0].plan, 'global');
 });
 
-await test('the standard plan writes the standard caps, not the default', async () => {
+await test('the standard price records the standard plan', async () => {
   const db = makeD1();
   await post(ENV, db, subEvent('subscription.created', 'pri_standard_monthly'));
-  assert.equal(licences(db)[0].max_postings_per_day, PLANS.standard.maxPostingsPerDay);
+  assert.equal(licences(db)[0].plan, 'standard');
 });
 
 /** Delivers an event with lookups and sending possible, recording what was attempted. */
@@ -181,47 +154,43 @@ await test('an existing licence is still reactivated by an event with an unrecog
 
 console.log('upgrading and downgrading');
 
-await test('an upgrade raises the caps', async () => {
+await test('an upgrade moves the plan', async () => {
   const db = makeD1();
   await post(ENV, db, subEvent('subscription.created', 'pri_standard_monthly'));
-  assert.equal(licences(db)[0].max_postings_per_day, 700);
+  assert.equal(licences(db)[0].plan, 'standard');
 
   const out = await post(ENV, db,
     subEvent('subscription.updated', 'pri_global_monthly'));
   assert.equal(out.action, 'plan_changed');
   assert.equal(out.from, 'standard');
   assert.equal(out.to, 'global');
-  assert.equal(licences(db)[0].max_postings_per_day, PLANS.global.maxPostingsPerDay);
+  assert.equal(licences(db)[0].plan, 'global');
 });
 
-await test('a downgrade lowers them again', async () => {
+await test('a downgrade moves it back', async () => {
   const db = makeD1();
   await post(ENV, db, subEvent('subscription.created', 'pri_global_monthly'));
   await post(ENV, db, subEvent('subscription.updated', 'pri_standard_monthly'));
   assert.equal(licences(db)[0].plan, 'standard');
-  assert.equal(licences(db)[0].max_postings_per_day, PLANS.standard.maxPostingsPerDay);
 });
 
 await test('an update that is NOT a plan change writes nothing', async () => {
   // subscription.updated fires for a new card or a billing address too.
-  // Rewriting caps on those would silently reset a licence support had raised.
   const db = makeD1();
   await post(ENV, db, subEvent('subscription.created', 'pri_global_monthly'));
-  db.sqlite.exec('UPDATE licences SET max_postings_per_day = 9999');   // a manual support raise
   const out = await post(ENV, db, subEvent('subscription.updated', 'pri_global_monthly'));
   assert.equal(out.action, 'update_no_plan_change');
-  assert.equal(licences(db)[0].max_postings_per_day, 9999, 'the manual raise survived');
+  assert.equal(licences(db)[0].plan, 'global');
 });
 
 await test('an update with an unmatched price does NOT downgrade a paying customer', async () => {
-  // A fallback here would move a Global customer onto Standard caps because
+  // A fallback here would record a Global customer as Standard because
   // someone forgot to configure a price id.
   const db = makeD1();
   await post(ENV, db, subEvent('subscription.created', 'pri_global_monthly'));
   const out = await post(ENV, db, subEvent('subscription.updated', 'pri_not_configured'));
   assert.equal(out.action, 'update_unmatched_ignored');
   assert.equal(licences(db)[0].plan, 'global');
-  assert.equal(licences(db)[0].max_postings_per_day, PLANS.global.maxPostingsPerDay);
 });
 
 await test('an update for a subscription with no licence is acknowledged, not retried', async () => {
@@ -230,29 +199,6 @@ await test('an update for a subscription with no licence is acknowledged, not re
   const out = await post(ENV, db, subEvent('subscription.updated', 'pri_global_monthly', 'sub_unknown'));
   assert.equal(out.action, 'update_no_licence');
   assert.equal(out.ok, true);
-});
-
-console.log('cap values');
-
-await test('every plan has a strictly larger ceiling than the one below', () => {
-  const ladder = [PLANS.trial, PLANS.standard, PLANS.global];
-  for (let i = 1; i < ladder.length; i++) {
-    assert.ok(ladder[i].maxPostingsPerDay > ladder[i - 1].maxPostingsPerDay,
-      `${ladder[i].key} must allow more than ${ladder[i - 1].key}`);
-  }
-});
-
-await test('standard clears a measured comprehensive single-region day', () => {
-  // ~513 postings fetched per day, measured. If standard ever drops below
-  // that, the cap has quietly become the thing deciding coverage.
-  assert.ok(PLANS.standard.maxPostingsPerDay > 513,
-    'standard must sit above the measured 513/day, not on it');
-});
-
-await test('capsFor falls back rather than returning undefined columns', () => {
-  const caps = capsFor('no_such_plan');
-  assert.equal(caps.plan, 'standard');
-  assert.ok(Number.isInteger(caps.max_postings_per_day));
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

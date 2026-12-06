@@ -1,4 +1,4 @@
 {
   "name": "Subscrição mensal do Dawnlist",
-  "description": "Desbloqueia o feed diário de vagas, as avaliações de anúncios e os rascunhos de mensagens do Dawnlist. Renova-se mensalmente até ser cancelada. Necessita de uma chave da API Anthropic própria."
+  "description": "Desbloqueia durante um mês a execução diária do Dawnlist: ler os seus alertas de emprego, avaliar cada oferta face ao seu perfil e redigir as suas mensagens. Renova-se mensalmente até ser cancelada. Continua a ser necessária uma chave da API Anthropic própria."
 }

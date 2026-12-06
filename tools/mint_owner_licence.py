@@ -38,12 +38,9 @@ WHAT THE ROLE AND PLAN MEAN
   role  = 'admin'   The `licence_roles` table decides what the SERVER permits,
                     and it is re-read on every admin request. This is what lets
                     you mint trial and reviewer codes afterwards.
-  plan  = 'owner'   Not sellable, and deliberately absent from the upgrade
-                    ladder `/v1/plan` returns. It is capped at 2,000 postings a
-                    day — not to restrain you, but to bound a mistake: a loop
-                    that re-fetches without `excludeJobIds` spends real feed
-                    credits against your own subscription, and a cap turns
-                    "an accident cost the month" into "an accident cost a day".
+  plan  = 'owner'   Not sellable. `SELECT * FROM licences WHERE plan =
+                    'owner'` answers "who is not paying, and why" in one
+                    query, and the row is revocable like any other.
 """
 from __future__ import annotations
 
@@ -67,15 +64,10 @@ RANDOM_BYTES = 24
 BODY_LENGTH = 32
 GROUP = 8
 
-#: Must match PLANS.owner in src/plans.js. Duplicated rather than imported
-#: because that file is JavaScript; if they ever disagree, the D1 columns win —
-#: they are what the request path enforces.
-OWNER_CAPS = {
-    "plan": "owner",
-    "max_postings_per_day": 2000,
-    "max_refreshes_per_day": 24,
-    "max_saved_queries": 100,
-}
+#: Must match PLANS.owner in src/plans.js. Since 2.0 a plan is a name only:
+#: the per-day posting columns on `licences` are left NULL because nothing
+#: reads them any more.
+OWNER_PLAN = "owner"
 
 
 def new_licence_key() -> str:
@@ -101,7 +93,6 @@ def _base36(n: int) -> str:
 
 def main() -> int:
     key = new_licence_key()
-    caps = OWNER_CAPS
 
     print("-- Dawnlist owner licence. Generated locally; nothing was saved.")
     print("-- Run against the LIVE database:")
@@ -111,11 +102,8 @@ def main() -> int:
     print("-- statements write do not exist before them.")
     print()
     print("INSERT INTO licences")
-    print("  (licence_key, tier, status, plan,")
-    print("   max_postings_per_day, max_refreshes_per_day, max_saved_queries)")
-    print(f"VALUES ('{key}', 'managed', 'active', '{caps['plan']}',")
-    print(f"        {caps['max_postings_per_day']}, "
-          f"{caps['max_refreshes_per_day']}, {caps['max_saved_queries']});")
+    print("  (licence_key, tier, status, plan)")
+    print(f"VALUES ('{key}', 'managed', 'active', '{OWNER_PLAN}');")
     print()
     # from_code is NULL and that is correct: this licence did not come from a
     # code. A fabricated code reference would make the audit trail lie.
@@ -127,12 +115,11 @@ def main() -> int:
     print("--")
     print("-- The same key works on every machine you own and on every build —")
     print("-- direct download and Microsoft Store alike. Nothing binds a")
-    print("-- licence to a device; the daily allowance is shared across them,")
-    print("-- which is the behaviour you want and not a limitation.")
+    print("-- licence to a device.")
     print("--")
     print("-- Verify afterwards:")
     print("--   npx wrangler d1 execute dawnlist --remote --command \\")
-    print("--     \"SELECT licence_key, plan, max_postings_per_day FROM licences "
+    print("--     \"SELECT licence_key, plan, status FROM licences "
           "WHERE plan = 'owner';\"")
     return 0
 

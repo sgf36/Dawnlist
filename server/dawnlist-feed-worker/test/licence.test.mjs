@@ -112,5 +112,23 @@ await test('the route is GET only', async () => {
   assert.strictEqual(res.status, 404);
 });
 
+await test('the search and plan routes removed in 2.0 answer 404, even with a valid licence', async () => {
+  const env = makeEnv({ licences: [ACTIVE] });
+  for (const [method, path] of [['POST', '/v1/search'], ['GET', '/v1/plan']]) {
+    const res = await worker.fetch(new Request(`https://w.example${path}`, {
+      method, headers: { authorization: 'Bearer DL-REAL' } }), env, {});
+    assert.strictEqual(res.status, 404, path);
+    assert.strictEqual((await res.json()).error, 'not_found', path);
+  }
+  // Positive control: the same licence on the route that remains is accepted.
+  assert.strictEqual((await worker.fetch(get('DL-REAL'), env, {})).status, 200);
+});
+
+await test('/health answers without touching the database', async () => {
+  const res = await worker.fetch(new Request('https://w.example/health'), {}, {});
+  assert.strictEqual(res.status, 200);
+  assert.deepStrictEqual(await res.json(), { ok: true });
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

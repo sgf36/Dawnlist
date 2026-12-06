@@ -1,4 +1,4 @@
 {
   "name": "Langganan wulanan Dawnlist",
-  "description": "Mbukak feed lowongan saben dina, pambiji lowongan, lan rancangan pesen Dawnlist sasuwene sewulan. Dianyari saben wulan nganti dibatalake. Isih butuh kunci API Anthropic duwekmu dhewe."
+  "description": "Mbukak proses saben dina Dawnlist — maca pemberitahuan lowongan, nimbang saben lowongan karo brief, lan nyusun draf pesen — sasuwene sewulan. Dianyari saben wulan nganti dibatalake. Isih butuh kunci API Anthropic duwekmu dhewe."
 }

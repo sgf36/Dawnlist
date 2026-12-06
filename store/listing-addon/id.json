@@ -1,4 +1,4 @@
 {
   "name": "Langganan bulanan Dawnlist",
-  "description": "Membuka feed lowongan harian, penilaian lowongan, dan draf pesan Dawnlist selama satu bulan. Diperpanjang otomatis tiap bulan hingga dibatalkan. Anda tetap perlu kunci API Anthropic sendiri."
+  "description": "Membuka proses harian Dawnlist — membaca notifikasi lowongan Anda, menilai setiap lowongan berdasarkan brief, dan menyusun draf pesan — selama satu bulan. Diperpanjang otomatis tiap bulan hingga dibatalkan. Anda tetap perlu kunci API Anthropic sendiri."
 }

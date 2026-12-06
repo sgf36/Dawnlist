@@ -65,7 +65,7 @@ def conn(tmp_path):
 
 
 class StubProvider(FeedProvider):
-    name = "theirstack"
+    name = "jobboard"
 
     def __init__(self, jobs):
         self.jobs = jobs
@@ -81,7 +81,7 @@ class StubProvider(FeedProvider):
 
 
 def job(jid, title, desc="Strategy work across an operational portfolio."):
-    return Job(provider="theirstack", provider_job_id=jid, title=title,
+    return Job(provider="jobboard", provider_job_id=jid, title=title,
                company="Meridian Group", description_text=desc)
 
 
@@ -148,7 +148,7 @@ def test_a_user_goes_from_documents_to_a_draft(conn, tmp_path):
         conn, provider, [SearchQuery(label="strategy", titles=["strategy"])],
         RuleTable(strong_terms=["strategy"]),
         fit_brief=brief, factsheet=FACTSHEET,
-        send=assessor({"theirstack:m-1": "strong"}),
+        send=assessor({"jobboard:m-1": "strong"}),
         gates=[permanent_reject_gate(rejected_keys(conn))])
 
     assert outcome.complete, outcome.fetch_errors
@@ -172,7 +172,7 @@ def test_a_user_goes_from_documents_to_a_draft(conn, tmp_path):
     rejected = [r for r in rows if r.bucket != "strong"]
     record_decision(conn, rejected[0].job_id, "reject")
 
-    assert ("theirstack", "m-2") in rejected_keys(conn), (
+    assert ("jobboard", "m-2") in rejected_keys(conn), (
         "a rejection that does not suppress tomorrow's sweep is not a rejection")
 
     # -- 4. the board, opened by the decision itself ------------------------

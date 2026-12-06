@@ -7,7 +7,7 @@ Cloudflare refuses urllib's default agent (`Python-urllib/3.x`) with error
 shipped build. It was fixed by adding a header at the call site, and a comment
 explaining why, and that held for exactly one day:
 
-    2026-09-09  theirstack.py    still sending the default
+    2026-09-09  jobboard.py    still sending the default
     2026-09-09  entitlement.py   /v1/licence, /v1/apple and /redeem, all three
     2026-09-09  admin.py         written that morning, never had it
 

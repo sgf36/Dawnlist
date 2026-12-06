@@ -4,6 +4,13 @@
 it worked, because several of the ones below report success without having done
 anything.
 
+> **2.0 (2026-12-04): Dawnlist no longer buys a job feed.** Postings come from
+> the user's own job-alert emails, read from one mailbox folder they choose, plus
+> anything they drag in. The old Step 1 (feed credits), the feed secret and the
+> per-day posting ceilings are gone. `server/dawnlist-feed-worker/DEPLOY-RUNBOOK.md`
+> section 0 has the exact commands that take the feed out of the live Worker.
+> Older dated notes below are kept as history.
+
 This is the whole-product list. `server/dawnlist-feed-worker/LAUNCH-READINESS.md`
 keeps the reasoning behind the Worker's deployment; where the two describe the
 same command, this file is the order to do it in and that one is the why.
@@ -68,91 +75,17 @@ which wants settling before approval rather than after.
 
 ---
 
-## Step 1 — Buy the feed credits
+## Step 1 — (removed in 2.0)
 
-> **CORRECTED 2026-09-08, and it is the correction that matters most in this
-> file.** This step previously said "buy the $199 one-time pack, 5,000
-> credits". **That buys the wrong currency and Dawnlist could not spend a
-> penny of it.** Spencer challenged the figure and was right to.
-
-### There are two credit pools, and only one of them reaches the API
-
-| Pool | How it is sold | What spends it |
-|---|---|---|
-| **Company credits** | **One-time packs** — $109/1,000 up to $999/200,000, rolling over twelve months | Revealing or exporting a company **in the web app** at `app.theirstack.com` |
-| **API credits** | **Monthly subscription only** — $49/1,500 up to $5,500/5M | **Jobs returned by the API or a webhook** (1 each); companies (3 each); technographics (3 each) |
-
-Dawnlist's Worker calls the API. It spends **API credits** and nothing else.
-A one-time pack would leave $199 spent and a store reviewer still watching a
-search fail. Spencer's own balance is the proof the two pools are separate:
-50 web-app credits unused alongside 195 of 200 API credits spent.
-
-The twelve-month rollover — the appealing half of the old reasoning — belongs
-entirely to the pool that cannot be used.
-
-### What to buy before submission
-
-**The $100/month tier: 5,000 API credits. Time it to submission, not before.**
-
-An API subscription bills every month whether anyone searches or not, so
-buying early to sit in a review queue is money for nothing. Buy it the week
-the first package is submitted.
-
-$49/1,500 is the entry tier and it is too tight to be safe: one comprehensive
-search is ~513 credits, so a single unscoped test run costs a third of the
-month's allowance. 5,000 covers end-to-end verification, both store reviews and
-the first trials, with room for a mistake. **Reviewer workload has not been
-measured** — this is sized for headroom, not from data. A trial code caps a
-reviewer at 30 postings a day, which bounds the risk.
-
-### What to buy afterwards, and when
-
-One credit is one job returned. A subscriber running a comprehensive daily
-search consumes roughly **15,400 credits a month** (~513/day). Against $79 on
-Paddle, which nets ~$74.55 — **all API subscription tiers**, the only ones that
-can serve the product:
-
-| Tier | Credits | $/credit | Subscribers it serves | Feed cost each | Contribution |
-|---|---|---|---|---|---|
-| $240/mo | 20,000 | $0.0120 | 1 | $240 | heavily negative |
-| $400/mo | 50,000 | $0.0080 | 3 | $123 | negative |
-| $600/mo | 100,000 | $0.0060 | 6 | $92 | negative |
-| **$900/mo** | **200,000** | **$0.0045** | **13** | **$69.30** | **+$5.25** |
-| $1,200/mo | 500,000 | $0.0024 | 32 | $37 | +$37 |
-| $1,500/mo | 1,000,000 | $0.0015 | 64 | $23 | +$51 |
-
-**Per-subscriber contribution only turns positive at the 200,000 tier**, and it
-does not become comfortable until 500,000. That is not a pricing failure, it is
-block granularity: credits are sold in blocks, so a block must be bought before
-there are users to spread it over. Below roughly **18 subscribers** the product
-loses money whatever you buy.
-
-So:
-
-1. **At submission:** $100/month, 5,000 credits.
-2. **First paying subscribers:** step up the tier to match measured burn. Each
-   step is a downgrade away if it was premature.
-3. **At about 13 subscribers:** the **$900/month, 200,000** tier, which is where
-   the product stops losing money per head. Read `usage_daily.postings` to
-   decide — the number is instrumented precisely so this is a measurement and
-   not an argument.
-4. **Above roughly 65 daily-active users:** re-open the Datasets question. Bulk
-   delivery costs the same whether there is one subscriber or a hundred, so
-   there is a crossover, and it is around 1M records a month.
-
-> Two reasons real burn may come in **below** 15,400. The app now sends
-> `excludeJobIds`, so postings already paid for are not re-fetched — steady
-> state after the first sweep should be well under 513/day. And searches are
-> now required to be specific (at least one country, named titles), which was
-> added for exactly this reason. Do not raise a tier on the model when the
-> table can be read.
+There is no feed to buy. Since 2.0 the daily run reads the user's own job-alert
+folder over the IMAP account they already connect for drafts.
 
 ---
 
 ## A note on running these commands
 
 **Every command here works from anywhere, including `C:\Windows\System32`.**
-That is deliberate. `npx wrangler secret put THEIRSTACK_API_KEY` run from a
+That is deliberate. `npx wrangler secret put PADDLE_WEBHOOK_SECRET` run from a
 console that happened to open in System32 fails with *"Required Worker name
 missing"* — which reads like a broken configuration and is only a wrong
 directory. Passing `--config` removes the question entirely, so the commands
@@ -210,10 +143,6 @@ Every row should have a plan. A NULL means the backfill did not run.
 ## Step 3 — Configure the Worker
 
 ```powershell
-npx wrangler secret put THEIRSTACK_API_KEY --config $W
-```
-
-```powershell
 npx wrangler secret put PADDLE_WEBHOOK_SECRET --config $W
 ```
 
@@ -244,7 +173,7 @@ Price ids are **not** secrets. Set them as plain vars so a misconfiguration is
 visible rather than hidden:
 
 ```
-PADDLE_PRICE_STANDARD = pri_...        # every id for the $79 plan
+PADDLE_PRICE_STANDARD = pri_...        # every id for the standard plan ($9.99 since 2.0)
 ```
 
 Leave `PADDLE_PRICE_GLOBAL` unset — see step 4.
@@ -289,14 +218,17 @@ curl https://dawnlist-feed-worker.sgf36.workers.dev/health
 > The price id is committed in `wrangler.jsonc` and the Worker is
 > deployed with it. `PADDLE_PRICE_GLOBAL` remains deliberately unset.
 
-**One product, one price: $79 per month, recurring.**
+> **2.0 (2026-12-04): the price is now $9.99 a month.** Paddle prices cannot be
+> edited once used, so create a NEW $9.99 monthly price on the same product,
+> tax exclusive, quantity locked to 1, and put its id into
+> `PADDLE_PRICE_STANDARD` in `wrangler.jsonc` alongside the old one (so a key
+> already issued on $79 still verifies), then redeploy the Worker. Read
+> `server/dawnlist-feed-worker/DEPLOY-RUNBOOK.md` first. Spencer's action.
 
-Do **not** create the Global plan yet. Its 2,500/day ceiling is the one number
-in `src/plans.js` that has never been measured against a real multi-region
-sweep, and selling an allowance nobody has tested is how a cap quietly becomes
-the thing that decides coverage. Run a genuine multi-region search, read
-`usage_daily.postings`, set the ceiling from what comes back, and only then
-list it. It is a D1 column, so correcting it is an `UPDATE`, not a release.
+**One product, one price per month, recurring** (was $79; $9.99 since 2.0).
+
+Do **not** create a Global plan. Since 2.0 a plan is a name only, and there is
+nothing a second plan would buy.
 
 Copy the price id — and every currency and billing-period variant of it, comma
 separated — into `PADDLE_PRICE_STANDARD`.
@@ -389,8 +321,8 @@ signing secret in `PADDLE_WEBHOOK_SECRET`.
 value was stored, not that it was the right one:
 
 - Replay `subscription.created`; confirm a new `licences` row with
-  `plan = 'standard'` and `max_postings_per_day = 700`.
-- `GET /v1/plan` with that licence key; confirm the numbers match D1.
+  `plan = 'standard'`.
+- `GET /v1/licence` with that licence key; confirm it answers 200 with that plan.
 - `SELECT licence_key FROM licences WHERE plan_unmatched = 1;` must be empty.
 
 ---

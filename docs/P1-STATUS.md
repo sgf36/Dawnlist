@@ -1,5 +1,10 @@
 # Build status
 
+> **Superseded in part by 2.0 (2026-12-04).** Dawnlist no longer buys a job
+> feed: the adapter, the licensing enquiry and the tier purchase below are
+> history. Postings come from the user's own job-alert folder
+> (`app/feed/mailbox.py`).
+
 **Repo:** `C:\Users\SpencerFields\dawnlist`, deliberately **off OneDrive** per handoff Part 9.
 **Tests:** 631 app, all passing — `.venv/Scripts/python -m pytest -q`
 **Worker:** 5 suites, all passing — `cd server/dawnlist-feed-worker && node --test test/*.test.mjs`
@@ -18,7 +23,7 @@ still exits reporting one failed "test")
 | `app/core/cadence.py` | ladder from evidenced touches, Tue–Thu rule, OOO override, bounce pivot |
 | `app/core/db.py` | full SQLite schema; invariant 13 as a foreign key; partial unique indexes for one-live-opportunity, one-open-task, one-live-draft |
 | `app/core/pipeline.py` | the morning run: feed → dedup → gates → screen → assessment, every narrowing counted onto the run as it happens |
-| `app/feed/` | normalised `Job`, provider contract, P0-validated TheirStack adapter with mandatory delta pulls |
+| `app/feed/` | normalised `Job`, provider contract, the job-alert folder reader (`mailbox.py`) and the alert-email parser |
 | `app/intelligence/` | cached prompt prefix, verdict schema, batching, resumability, the three assessment guards |
 | `app/outreach/drafts.py` | `.eml` output, placeholder blocking, revise-in-place, the plain-ask check |
 | `app/ui/review.py` | review window: always-visible funnel bar, browsable rejects, "Needs review" containment tab, fully localised + RTL |
@@ -237,11 +242,7 @@ machine I do not have.
    anyway**: registers move, and finding nothing is never the evidence a found conflict is.
 
 **Commercial**
-6. **The TheirStack licensing reply**, then the tier decision. Do not purchase before it lands —
-   it decides API versus a self-hosted dataset index.
-7. **A feed credential**, once the tier is settled: `wrangler secret put THEIRSTACK_API_KEY` for
-   the Worker, and a key in Credential Manager under `dawnlist-feed` / `api-key` for the desktop
-   app.
+6. *(Removed in 2.0: there is no feed to license or buy.)*
 8. **Paddle products and prices**, and the licence-issuance path into the Worker's `licences`
    table.
 9. **Set the direct-download price.** Store builds are entitled by possession, so this is the
@@ -295,10 +296,7 @@ find. Closed since the last update:
 
 ## Blocked, deliberately
 
-- **TheirStack tier purchase.** The licensing/product-fit answer
-  (`theirstack-licensing-enquiry.md`) decides API vs self-hosted dataset index. **Do not purchase
-  any tier before that reply.** The provider abstraction means a dataset becomes another adapter
-  behind the same normalised `Job`, so nothing built so far is wasted either way.
+- *(The feed-tier purchase was dropped in 2.0.)*
 
 ## Environment note (corrects an earlier claim)
 

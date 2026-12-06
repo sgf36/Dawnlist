@@ -1707,7 +1707,7 @@ class StoreSubscribePanel(QWidget):
         self._task = None
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(8)
 
         heading = QLabel(tr("settings.subscribe_heading"))
@@ -2398,16 +2398,12 @@ class FamiliesPanel(QWidget):
 
 
 class SearchesPanel(QWidget):
-    """The saved searches a morning run sweeps.
+    """What the user is looking for, and where.
 
-    Nothing created one before this panel existed, so `load_queries` returned
-    an empty list and every run refused with "No saved queries. Add at least
-    one before running" — with nowhere to add one.
-
-    Searches carry a switch rather than only existing or not, because billing
-    is per posting RETURNED: a search left on that nobody reads costs money
-    every morning, and the seeds drawn from the user's stated aim arrive off
-    for exactly that reason.
+    These are the searches the user sets up as job alerts on the boards they
+    use; the panel below this one turns each into text to paste there. Their
+    location and exclusions also screen what arrives in the alert folder.
+    Searches carry a switch so one can be kept for later without deleting it.
     """
 
     changed = Signal()
@@ -2417,7 +2413,6 @@ class SearchesPanel(QWidget):
                  enabler=None, where_loader=None, where_saver=None,
                  guide_exporter=None, guide_importer=None,
                  brief_saver=None,
-                 connection_tester=None,
                  parent=None):
         super().__init__(parent)
         self._load = loader or (lambda: [])
@@ -2430,7 +2425,6 @@ class SearchesPanel(QWidget):
         self._guide_export = guide_exporter
         self._guide_import = guide_importer
         self._brief_saver = brief_saver
-        self._test_connection = connection_tester
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 16)
@@ -2496,11 +2490,6 @@ class SearchesPanel(QWidget):
         self.listing.setObjectName("ruleList")
         layout.addWidget(self.listing, 1)
 
-        self._cost_label = QLabel()
-        self._cost_label.setWordWrap(True)
-        self._cost_label.setStyleSheet("color:#6b5426;font-size:12px;")
-        layout.addWidget(self._cost_label)
-
         row = QHBoxLayout()
         row.setSpacing(6)
         self.field = QLineEdit()
@@ -2523,12 +2512,6 @@ class SearchesPanel(QWidget):
         type_row.addWidget(self.type_combo)
         type_row.addStretch(1)
         layout.addLayout(type_row)
-
-        self._both_warning = QLabel(tr("searches.both_warning"))
-        self._both_warning.setWordWrap(True)
-        self._both_warning.setStyleSheet("color:#6b5426;font-size:12px;")
-        self._both_warning.hide()
-        layout.addWidget(self._both_warning)
 
         self.dk_label = QLabel(tr("searches.dk_label"))
         self.dk_label.hide()
@@ -2591,24 +2574,6 @@ class SearchesPanel(QWidget):
                 guide_row.addWidget(self.btn_guide_import)
             layout.addLayout(guide_row)
 
-        if self._test_connection:
-            conn_row = QHBoxLayout()
-            conn_row.setSpacing(6)
-            conn_row.addStretch(1)
-            self.btn_test_conn = QPushButton(tr("searches.test_connection"))
-            self.btn_test_conn.setObjectName("secondary")
-            self.btn_test_conn.setSizePolicy(
-                QSizePolicy.Preferred, QSizePolicy.Fixed)
-            self.btn_test_conn.clicked.connect(self.test_connection)
-            conn_row.addWidget(self.btn_test_conn)
-            layout.addLayout(conn_row)
-
-        powered = QLabel(reflow(tr("searches.powered_by")))
-        powered.setObjectName("hint")
-        powered.setWordWrap(True)
-        powered.setOpenExternalLinks(True)
-        layout.addWidget(powered)
-
         self.setStyleSheet(SETTINGS_STYLESHEET)
         self.btn_add.clicked.connect(self.add)
         self.btn_toggle.clicked.connect(self.toggle)
@@ -2620,8 +2585,6 @@ class SearchesPanel(QWidget):
 
     def refresh(self) -> None:
         self.listing.clear()
-        enabled_count = 0
-        both_count = 0
         if self._load_detail:
             for row in self._load_detail() or []:
                 label = row["label"]
@@ -2630,10 +2593,6 @@ class SearchesPanel(QWidget):
                 on = row["enabled"]
                 search_type = row.get("search_type", "title")
                 last_run = row.get("last_run")
-                if on:
-                    enabled_count += 1
-                    if search_type == "both":
-                        both_count += 1
                 state = tr("searches.on") if on else tr("searches.off")
                 type_tag = {"title": tr("searches.match_title"),
                             "description": tr("searches.match_description"),
@@ -2652,10 +2611,6 @@ class SearchesPanel(QWidget):
         else:
             for label, titles, dk, on, *rest in self._load() or []:
                 search_type = rest[0] if rest else "title"
-                if on:
-                    enabled_count += 1
-                    if search_type == "both":
-                        both_count += 1
                 state = tr("searches.on") if on else tr("searches.off")
                 type_tag = {"title": tr("searches.match_title"),
                             "description": tr("searches.match_description"),
@@ -2668,25 +2623,6 @@ class SearchesPanel(QWidget):
                 item = QListWidgetItem(text)
                 item.setData(Qt.UserRole, (label, on))
                 self.listing.addItem(item)
-        self._update_cost(enabled_count, both_count)
-
-    def _update_cost(self, enabled: int, both: int) -> None:
-        if not enabled:
-            self._cost_label.setText(tr("searches.cost_none"))
-            return
-        calls = enabled + both
-        if both:
-            self._cost_label.setText(tr(
-                "searches.cost_summary",
-                calls=calls, s="" if calls == 1 else "s",
-                queries=enabled, qs="" if enabled == 1 else "es",
-                both=both, page=100))
-        else:
-            self._cost_label.setText(tr(
-                "searches.cost_summary_simple",
-                calls=calls, s="" if calls == 1 else "s",
-                queries=enabled, qs="" if enabled == 1 else "es",
-                page=100))
 
     def _say(self, text: str, ok: bool) -> None:
         self.result.setObjectName("ok" if ok else "bad")
@@ -2700,7 +2636,6 @@ class SearchesPanel(QWidget):
         show_dk = st in ("description", "both")
         self.dk_label.setVisible(show_dk)
         self.dk_field.setVisible(show_dk)
-        self._both_warning.setVisible(st == "both")
 
     def add(self) -> None:
         text = self.field.text().strip()
@@ -3024,31 +2959,6 @@ class SearchesPanel(QWidget):
         self._say(tr("guide.imported", count=applied), ok=True)
         self.refresh()
         self.changed.emit()
-
-    # ------------------------------------------------------------------
-    # Test connection
-    # ------------------------------------------------------------------
-
-    def test_connection(self) -> None:
-        """Verify the feed connection with a lightweight plan() call."""
-        if not self._test_connection:
-            return
-
-        self.btn_test_conn.setEnabled(False)
-        self._say(tr("searches.testing_connection"), ok=True)
-
-        tester = self._test_connection
-        self._conn_task = run_in_background(
-            tester,
-            on_done=lambda result: self._connection_tested(result),
-            on_error=lambda exc: self._connection_tested(
-                (False, str(exc))))
-
-    def _connection_tested(self, result) -> None:
-        ok, message = result
-        self.btn_test_conn.setEnabled(True)
-        self._say(message, ok=ok)
-
 
 class CadencePanel(QWidget):
     """Edit the follow-up cadence: gap, OOO buffer, ladder rungs, tue/thu rule."""

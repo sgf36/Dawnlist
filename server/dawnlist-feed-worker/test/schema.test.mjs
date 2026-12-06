@@ -78,12 +78,20 @@ await test('a fresh install applies cleanly', async () => {
 await test('it can be run twice without failing', async () => {
   const d1 = makeD1();
   d1.sqlite.exec(SCHEMA);
-  assert.equal(d1.query('SELECT COUNT(*) AS n FROM providers')[0].n, 2,
-    'the seed rows are not duplicated either');
+  assert.ok(d1.query("SELECT 1 FROM sqlite_master WHERE name = 'licences'").length);
 });
 
 await test('it carries no ALTER TABLE, which is what stopped a second run', async () => {
   assert.ok(!/^\s*ALTER\s+TABLE/im.test(SCHEMA));
+});
+
+await test('the search provider table is gone, from a fresh install and after migrating', async () => {
+  // 2.0 removed the search it governed; migration 015 drops it.
+  const has = (d1) => d1.query("SELECT 1 FROM sqlite_master WHERE name = 'providers'").length > 0;
+  assert.equal(has(makeD1()), false, 'fresh install');
+  assert.equal(has(migratedDB()), false, 'live database after every migration');
+  // Positive control: the snapshot of the live database before migrating has it.
+  assert.equal(has(makeD1({ sql: DEPLOYED })), true);
 });
 
 await test('the codes table has its plan column', async () => {
@@ -93,12 +101,10 @@ await test('the codes table has its plan column', async () => {
 
 await test('the removed inference token columns are not created', async () => {
   const d1 = makeD1();
-  const usage = d1.query('PRAGMA table_info(usage_daily)').map((c) => c.name);
   const lic = d1.query('PRAGMA table_info(licences)').map((c) => c.name);
-  assert.ok(!usage.includes('input_tokens') && !usage.includes('output_tokens'));
   assert.ok(!lic.includes('max_tokens_per_day'));
   // Positive control: the table itself and a real column are there.
-  assert.ok(usage.includes('postings'));
+  assert.ok(lic.includes('plan'));
 });
 
 console.log('\nmigrations');

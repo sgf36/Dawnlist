@@ -2,13 +2,12 @@
 
 WHY THIS IS IN THE APPLICATION AND NOT AT THE CHECKOUT
 -----------------------------------------------------
-The data licence Dawnlist's feed comes under requires every downstream
-recipient — which is every subscriber — to be bound by written terms at least
-as restrictive as the provider's own, and the licence to hold any of that data
-terminates on breach of that clause. Neither store's checkout shows Dawnlist's
-terms: Apple's shows Apple's standard EULA, and the Microsoft Store listing is
-free, so on both routes a subscriber arrived bound by nothing. A link in
-Settings makes the terms findable, which is not the same as agreed.
+Dawnlist acts on the user's behalf — it reads their job-alert folder and
+spends their own Anthropic key — so they agree to the terms that govern that
+before it does either. Neither store's checkout shows Dawnlist's terms:
+Apple's shows Apple's standard EULA, and the Microsoft Store listing is free,
+so on both routes a subscriber would otherwise arrive bound by nothing. A link
+in Settings makes the terms findable, which is not the same as agreed.
 
 So acceptance happens here, before first use, in every edition.
 
@@ -33,7 +32,7 @@ from datetime import datetime, timezone
 #: document they are agreeing to, and it is what decides whether somebody who
 #: agreed before is asked again. A stale value here means people are recorded
 #: as having accepted terms they were never shown.
-TERMS_LAST_UPDATED = "2026-09-11"
+TERMS_LAST_UPDATED = "2026-12-04"
 
 ACCEPTED_VERSION_KEY = "terms_accepted_version"
 ACCEPTED_AT_KEY = "terms_accepted_at"

@@ -1,5 +1,5 @@
 <#
-    Rotate PADDLE_WEBHOOK_SECRET on the Dawnlist feed Worker.
+    Rotate PADDLE_WEBHOOK_SECRET on the Dawnlist licensing Worker (dawnlist-feed-worker).
 
     Run it from anywhere. PowerShell 7:
 
@@ -59,7 +59,7 @@ try {
     # the 2026-08-16 failure recurring, and it means the credential is now in the
     # Wrangler logs as well as stored under the wrong key.
     $suspect = [regex]::Matches($listRaw, '[A-Za-z0-9_]{40,}') |
-               Where-Object { $_.Value -notmatch '^(PADDLE|THEIRSTACK|RESEND|ANTHROPIC|ADMIN)_' }
+               Where-Object { $_.Value -notmatch '^(PADDLE|RESEND|ANTHROPIC|ADMIN|APPLE|MS|CLIENT)_' }
     if ($suspect.Count -gt 0) {
         Write-Host ''
         Write-Host 'STOP. A secret NAME looks like a credential value:' -ForegroundColor Red

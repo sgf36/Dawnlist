@@ -1,6 +1,6 @@
 # Dawnlist — Privacy Policy
 
-*Last updated 6 September 2026.*
+*Last updated 4 December 2026.*
 
 **PUBLISHED 2026-09-07 at `https://dawnlist.spencerfields.com/privacy.html`.**
 Verified live by read-back over HTTPS. The page itself is
@@ -28,9 +28,10 @@ messages. That conversation is between you and Anthropic, on your account.
 Those documents are never sent to Dawnlist's own servers, and Dawnlist never
 holds a copy of them.
 
-The only thing that reaches Dawnlist's servers is the **job search itself** —
-the search terms and filters you save — plus a count of how much you have used,
-so a licence cannot be shared by a thousand people.
+The only thing that reaches Dawnlist's servers is **your licence** and
+whether it is active. Your job alerts are read directly between your computer
+and your own mail server, from the one folder you choose, and never pass
+through Dawnlist.
 
 Dawnlist does not sell data, does not use it for advertising, and does not
 build a profile of you for anyone else's benefit.
@@ -83,21 +84,13 @@ Dawnlist will stop working rather than fall back to anything else.
 
 ## What goes to Dawnlist's servers
 
-Three things:
+One thing:
 
-**Job searches.** The search terms, job titles, locations and filters you save
-are sent to Dawnlist's feed service, which queries job-data providers and
-returns matching postings. These are searches, not documents: no CV, no
-factsheet, no draft, and no assessment ever passes through this service.
+**Your licence.** Your licence key and whether it is active. Nothing about
+your searches, your postings, your mailbox or anything you did with them.
 
-**Identifiers of postings you have already been shown.** So the same posting is
-not fetched twice. Identifiers only — never the posting, never its content, and
-never anything you did with it.
-
-**Licence and usage counts.** Your licence key, whether it is active, and a
-daily count of how many postings were returned to it. Counts only — never the
-postings themselves, and never their content. This is what stops one licence
-being shared indefinitely.
+Dawnlist does not supply job postings and runs no job search of its own, so
+there is nothing else to send.
 
 Our servers log errors by type, never by content.
 
@@ -105,8 +98,8 @@ Our servers log errors by type, never by content.
 
 Split by purpose, because no single period is right for all of them:
 
-- **Usage counts and posting identifiers** — while your licence is active and
-  for twelve months afterwards, to answer support and billing questions.
+- **Your licence record** — while your licence is active and for twelve
+  months afterwards, to answer support and billing questions.
 - **Your record of accepting these terms** — for as long as your subscription
   runs and for six years afterwards. It is contractual evidence, and destroying
   it when a subscription ends would destroy it at exactly the point a
@@ -123,21 +116,30 @@ never sees or stores your card details. Paddle also records that you accepted
 these terms at the point of purchase, and that record is mirrored against your
 licence.
 
-## Job postings themselves
+## Your job alerts and the postings in them
 
-Postings come from third-party job-data providers and are public listings. They
-may contain the names of recruiters or hiring managers, which Dawnlist stores
-locally alongside the posting so you can see who to contact. That information
-is not shared onward.
+Postings come from the job alerts you choose to receive and from anything you
+add yourself. If you connect your email account, Dawnlist reads ONE folder of
+it — the one you name — directly between your computer and your own mail
+server, and only to read: nothing is moved, deleted or marked as read, and
+nothing from that folder passes through Dawnlist's servers. The same account
+is used to place drafts in your Drafts folder. Its password is kept in your
+operating system's own credential store, never in Dawnlist's database and
+never on our servers.
+
+Postings may contain the names of recruiters or hiring managers, which Dawnlist
+stores locally alongside the posting so you can see who to contact. That
+information is not shared onward.
 
 ## What Dawnlist never does
 
 - It never sends an email, message or application on your behalf. Every
   outreach is a draft you open and send yourself, from your own mail app.
-- It never reads your mailbox. Dawnlist has no access to your email account,
-  and asks for no password or authorisation to one. Where you choose to add
-  emails — job alerts, or your own sent messages so drafts match how you write
-  — you supply the files yourself and they are processed on your machine.
+- It never reads the rest of your mailbox. If you connect an email account,
+  Dawnlist reads only the one folder you choose, read-only, and writes only
+  drafts. Where you add emails yourself — job alerts, or your own sent
+  messages so drafts match how you write — they are processed on your
+  machine.
 - It never sells or rents personal data.
 - It never uses your data for advertising, or to train any model. Anthropic's
   API does not train on API traffic; see their policy.
@@ -149,15 +151,15 @@ data we hold, object to processing, or request a copy in a portable format.
 Most of this you can do yourself, immediately, from inside the app, because
 almost everything is on your own machine.
 
-For what our servers hold — your licence and usage counts — write to
+For what our servers hold — your licence record — write to
 **Apps@spencerfields.com**. We will respond within one month.
 
 You may complain to the Information Commissioner's Office at ico.org.uk.
 
 ## International transfers
 
-Dawnlist's feed service runs on Cloudflare's global network, so a search may be
-processed outside the United Kingdom. Requests you make to Anthropic go to the
+Dawnlist's licence service runs on Cloudflare's global network, so a licence
+check may be processed outside the United Kingdom. Requests you make to Anthropic go to the
 United States, under your own agreement with them. These transfers rely on the
 UK International Data Transfer Addendum and the providers' own safeguards.
 

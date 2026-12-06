@@ -2,10 +2,9 @@
 
     python tools/smoke_live.py DAWN-XXXX-XXXX-XXXX-XXXX
 
-Costs nothing. It calls `/v1/plan`, which is a real HTTPS request made by the
-real client class through the real transport — and which fetches no postings,
-so it spends no feed credits and can be run before every release without
-thinking about it.
+Costs nothing. It calls `/v1/licence` — the one request every shipped build
+makes to the service — through the real client function and the real
+transport, with the shipped User-Agent.
 
 WHY THIS EXISTS, AND WHY A UNIT TEST WAS NOT ENOUGH
 ---------------------------------------------------
@@ -28,10 +27,8 @@ service. Only a real request proves reachability.
 
 WHAT IT DELIBERATELY DOES NOT DO
 --------------------------------
-It does not search. A search costs credits, and a check nobody runs because it
-costs money is a check that does not exist. `/v1/plan` traverses the same
-client, the same transport, the same headers, the same TLS and the same edge —
-everything that failed on 2026-09-08 — and stops before the meter.
+It changes nothing. A licence check reads the licence row and returns it;
+nothing is written, nothing is billed.
 """
 from __future__ import annotations
 
@@ -53,8 +50,8 @@ def main() -> int:
     if len(sys.argv) < 2:
         print("usage: python tools/smoke_live.py <licence-key> [base-url]",
               file=sys.stderr)
-        print("\nAny active licence works. It fetches nothing and spends "
-              "nothing.", file=sys.stderr)
+        print("\nAny active licence works. It changes nothing.",
+              file=sys.stderr)
         return 2
 
     licence = sys.argv[1].strip()
@@ -63,59 +60,38 @@ def main() -> int:
     # application uses. Reaching for `requests` or a hand-rolled call would
     # test something that is not what ships, which is the whole failure this
     # script exists to prevent.
-    from app.feed.managed import DEFAULT_BASE, USER_AGENT, ManagedProvider
+    from app.core import entitlement
+    from app.core.http import USER_AGENT
 
-    base = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_BASE
+    if len(sys.argv) > 2:
+        entitlement.WORKER_BASE = sys.argv[2]
 
-    print(f"client  : ManagedProvider — the class the application uses")
+    print("client  : entitlement.licence_check, the function the application uses")
     print(f"identity: {USER_AGENT}")
-    print(f"service : {base}")
+    print(f"service : {entitlement.WORKER_BASE}")
     print()
 
-    provider = ManagedProvider(licence, base=base)
-    try:
-        status = provider.plan()
-    except Exception as exc:  # noqa: BLE001
-        print(f"FAILED — {type(exc).__name__}: {exc}", file=sys.stderr)
-        print(file=sys.stderr)
-        if "1010" in str(exc):
-            # Naming it, because the raw error says nothing about either
-            # Dawnlist or Cloudflare and cost an evening to recognise once.
-            print("Error 1010 is Cloudflare refusing the client's user-agent. "
-                  "Check that app/feed/managed.py still sends one — this is "
-                  "the exact failure this script was written for.",
-                  file=sys.stderr)
-        else:
-            print("The shipped client cannot reach the live service. Nothing "
-                  "in the test suite will catch this: every test injects the "
-                  "transport.", file=sys.stderr)
+    outcome, body = entitlement.licence_check(licence)
+    if outcome == "unreachable":
+        print(f"FAILED — the service could not be reached: {body or 'no body'}",
+              file=sys.stderr)
+        print("If the raw error mentions 1010, Cloudflare is refusing the "
+              "client's user-agent: check app/core/http.py still sends one — "
+              "the exact failure this script was written for. Nothing in the "
+              "test suite will catch it: every test injects the transport.",
+              file=sys.stderr)
+        return 1
+    if outcome == "refused":
+        print(f"REFUSED — the service was reached and refused this licence: "
+              f"{body.get('error')}", file=sys.stderr)
+        print("Reachability is proven; use an active licence to check the "
+              "rest.", file=sys.stderr)
         return 1
 
-    print(f"  plan            {status.plan or '(none assigned)'}")
-    print(f"  tier            {status.tier}")
-    print(f"  postings/day    {status.postings_per_day}")
-    print(f"  used today      {status.postings_used}")
-    print(f"  remaining       {status.postings_remaining}")
-    print(f"  ladder          {', '.join(p['key'] for p in status.ladder) or '(empty)'}")
+    print(f"  plan            {body.get('plan') or '(none assigned)'}")
+    print(f"  status          {body.get('status')}")
     print()
-
-    # Two things worth asserting rather than merely printing, because both have
-    # been wrong in production within the last day.
-    problems = []
-    if any(p["key"] in ("trial", "owner") for p in status.ladder):
-        problems.append("the upgrade ladder is advertising a plan nobody can "
-                        "buy — `sellable` is not being honoured")
-    if status.postings_per_day <= 0:
-        problems.append("this licence has no allowance, so a search would be "
-                        "refused before it started")
-
-    if problems:
-        for line in problems:
-            print(f"PROBLEM — {line}", file=sys.stderr)
-        return 1
-
-    print("OK — the shipped client reached the live service and read its plan.")
-    print("No postings were fetched and no credits were spent.")
+    print("OK — the shipped client reached the live service and read its licence.")
     return 0
 
 

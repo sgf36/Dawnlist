@@ -64,7 +64,7 @@ def seed(conn, *, brief="Roles in hospitality strategy.", queries=True,
 
 
 class Stub(FeedProvider):
-    name = "theirstack"
+    name = "jobboard"
 
     def __init__(self, result):
         self.result = result
@@ -79,7 +79,7 @@ class Stub(FeedProvider):
 
 
 def job(jid, title="Head of Strategy", company="Acme"):
-    return Job(provider="theirstack", provider_job_id=jid, title=title,
+    return Job(provider="jobboard", provider_job_id=jid, title=title,
                company=company, description_text="A strategy role.")
 
 
@@ -102,62 +102,35 @@ def test_a_run_without_a_brief_is_refused_loudly(conn):
         morning_run(conn, provider=Stub(ok([job("a")])), send=strong_send)
 
 
-def test_a_run_without_queries_is_refused(conn):
-    seed(conn, queries=False)
-    with pytest.raises(NotConfigured, match="No searches are switched on"):
-        morning_run(conn, provider=Stub(ok([job("a")])), send=strong_send)
-
-
 # -- the run ----------------------------------------------------------------
-def test_a_clean_run_persists_and_advances_the_delta_mark(conn):
+def test_a_clean_run_persists_what_it_read(conn):
     seed(conn)
     outcome = morning_run(conn, provider=Stub(ok([job("a")])), send=strong_send)
     assert outcome.complete
     assert conn.execute("SELECT count(*) c FROM jobs").fetchone()["c"] == 1
-    row = conn.execute("SELECT last_discovered_at FROM queries").fetchone()
-    assert row["last_discovered_at"], "the delta high-water mark must advance"
 
 
-def test_a_failed_fetch_does_not_advance_the_delta_mark(conn):
-    """Advancing it would skip the window the failed run never actually read."""
+def test_a_run_needs_no_saved_search(conn):
+    """The alert folder is the source; the user's own alerts already chose
+    the roles. Searches only sharpen the scope, so none is required."""
+    seed(conn, queries=False)
+    outcome = morning_run(conn, provider=Stub(ok([job("a")])), send=strong_send)
+    assert outcome.complete
+
+
+def test_the_alert_folder_mark_moves_only_after_a_good_read(conn):
+    class Marking(Stub):
+        committed = 0
+
+        def commit(self, c):
+            type(self).committed += 1
+
     seed(conn)
-    bad = FetchResult(jobs=[], error="HTTP 502")
-    morning_run(conn, provider=Stub(bad), send=strong_send)
-    row = conn.execute("SELECT last_discovered_at FROM queries").fetchone()
-    assert row["last_discovered_at"] is None
-
-
-def test_the_delta_mark_is_passed_back_on_the_next_run(conn):
-    seed(conn)
-    stub = Stub(ok([job("a")]))
-    morning_run(conn, provider=stub, send=strong_send)
-    morning_run(conn, provider=stub, send=strong_send)
-    assert stub.seen[0].discovered_since is None
-    assert stub.seen[1].discovered_since is not None, (
-        "re-fetching yesterday's postings is re-buying them")
-
-
-def test_only_the_query_that_fetched_advances(conn):
-    """Every enabled query was stamped together, and only when no query had
-    any problem — so one failing search froze every other search's window."""
-    seed(conn)
-    conn.execute(
-        "INSERT INTO queries(label, params_json, created_at) VALUES(?,?,?)",
-        ("revenue", json.dumps({"titles": ["revenue"], "countries": ["GB"]}), "x"))
-    conn.commit()
-
-    class ByLabel(Stub):
-        def search(self, query):
-            self.seen.append(query)
-            if query.label == "revenue":
-                return FetchResult(jobs=[], error="HTTP 502")
-            return ok([job("a")])
-
-    morning_run(conn, provider=ByLabel(None), send=strong_send)
-    marks = {r["label"]: r["last_discovered_at"]
-             for r in conn.execute("SELECT label, last_discovered_at FROM queries")}
-    assert marks["strategy"], "the search that fetched moves on"
-    assert marks["revenue"] is None, "the one that failed keeps its window"
+    morning_run(conn, provider=Marking(FetchResult(jobs=[], error="HTTP 502")),
+                send=strong_send)
+    assert Marking.committed == 0, "a failed read must be read again"
+    morning_run(conn, provider=Marking(ok([job("a")])), send=strong_send)
+    assert Marking.committed == 1
 
 
 def test_a_posting_left_unjudged_is_read_on_the_next_run(conn):
@@ -190,7 +163,7 @@ def test_a_morning_run_clears_old_undecided_descriptions(conn):
                        "VALUES('2020-01-01T00:00:00+00:00')").lastrowid
     conn.execute("INSERT INTO jobs(provider, provider_job_id, title, company, "
                  "description_text, first_seen_run, screen_verdict) "
-                 "VALUES('theirstack', 'old', 'Old role', 'Acme', 'Long ago.', "
+                 "VALUES('jobboard', 'old', 'Old role', 'Acme', 'Long ago.', "
                  "?, 'unlikely')", (old,))
     conn.commit()
 
@@ -263,9 +236,8 @@ def _calibration_setup(conn, monkeypatch, tmp_path):
 
 def test_the_calibration_sample_is_kept_so_the_first_run_does_not_buy_it_again(
         conn, monkeypatch, tmp_path):
-    """Calibration fetched and assessed ten live postings and kept none of
-    them: no row, no verdict, no exclusion. The first morning run then asked
-    the feed for the same postings and paid for them a second time."""
+    """Calibration assessed ten postings and kept none of them, so the first
+    morning run judged the same postings again on the user's own key."""
     from app.main import calibration_sample
 
     _calibration_setup(conn, monkeypatch, tmp_path)
@@ -280,8 +252,6 @@ def test_the_calibration_sample_is_kept_so_the_first_run_does_not_buy_it_again(
 
     feed = Stub(ok(sample + [job("200")]))
     outcome = morning_run(conn, provider=feed, send=strong_send)
-    assert {str(100 + i) for i in range(10)} <= set(feed.seen[0].exclude_job_ids), (
-        "the feed is told not to return what calibration already bought")
     assert [v.job.provider_job_id for v in outcome.assessment.verdicts] == ["200"], (
         "positive control: a posting calibration never saw is still read")
 
@@ -349,7 +319,7 @@ def test_a_rejection_still_gates_after_the_seen_window_expires(conn):
     from app.ui.adapter import record_decision
     seed(conn)
     morning_run(conn, provider=Stub(ok([job("a")])), send=strong_send)
-    record_decision(conn, "theirstack:a", "reject")
+    record_decision(conn, "jobboard:a", "reject")
 
     # Age the rolling dedup out, leaving only the permanent decision.
     conn.execute("UPDATE seen_jobs SET seen_at = '2020-01-01T00:00:00+00:00'")
@@ -386,18 +356,18 @@ def test_the_first_pursue_does_not_hide_every_other_employer(conn):
             self.seen.append(query)
             return self.results.pop(0)
 
-    fs = Job(provider="theirstack", provider_job_id="1", title="Director of Rooms",
+    fs = Job(provider="jobboard", provider_job_id="1", title="Director of Rooms",
              company="Four Seasons", description_text="A hotel role.")
-    rosewood = Job(provider="theirstack", provider_job_id="2",
+    rosewood = Job(provider="jobboard", provider_job_id="2",
                    title="General Manager", company="Rosewood Hotels",
                    description_text="A hotel role.")
-    mandarin = Job(provider="theirstack", provider_job_id="3",
+    mandarin = Job(provider="jobboard", provider_job_id="3",
                    title="Hotel Manager", company="Mandarin Oriental",
                    description_text="A hotel role.")
 
     feed = Sequence(ok([fs]), ok([rosewood, mandarin]))
     morning_run(conn, provider=feed, send=strong_send)
-    record_decision(conn, "theirstack:1", "pursue")
+    record_decision(conn, "jobboard:1", "pursue")
     assert load_rules(conn).known_employers == ["Four Seasons"], (
         "positive control: the pursue really did make an employer known")
 
@@ -534,113 +504,6 @@ def test_a_calibrated_launch_goes_straight_to_the_shortlist(dbfile, monkeypatch)
 # ---------------------------------------------------------------------------
 # The billing control: rows we already hold must not be re-bought
 # ---------------------------------------------------------------------------
-
-def test_held_job_ids_are_sent_so_they_are_not_re_bought(tmp_path):
-    """The provider does not cache: a row we hold is re-bought if it returns.
-
-    The Worker has honoured `excludeJobIds` since it was written and the app
-    never sent it, so the control did nothing. It matters most on the day the
-    delta mark fails to advance — deliberately, after a failed fetch — because
-    the next run then re-requests the same window.
-    """
-    from app.core import db
-    from app.main import RECENT_HELD_IDS, load_queries
-
-    conn = db.connect(":memory:")
-    db.migrate(conn)
-    conn.execute(
-        "INSERT INTO queries(label, params_json, enabled, created_at) "
-        "VALUES('q','{\"countries\":[\"GB\"]}',1,datetime('now'))")
-    # Numeric, because TheirStack issues integer ids. These tests used strings
-    # like "held-0" that no feed ever issues, which is how a list full of ids
-    # the feed could not use went unnoticed.
-    for i in range(3):
-        conn.execute(
-            "INSERT INTO jobs(provider, provider_job_id, title, company) "
-            "VALUES('theirstack', ?, 't', 'c')", (str(101 + i),))
-    conn.commit()
-
-    q = load_queries(conn)[0]
-    assert set(q.exclude_job_ids) == {"101", "102", "103"}
-
-
-def test_only_the_feeds_own_numeric_ids_are_excluded():
-    """`job_id_not` is typed as integers, and `jobs` also holds postings the
-    feed never issued. A pasted advert's id is a hash, and an alert email's is
-    LinkedIn's number — which would quietly exclude whichever TheirStack
-    posting shares it."""
-    from app.core import db
-    from app.main import load_queries
-
-    conn = db.connect(":memory:")
-    db.migrate(conn)
-    conn.execute(
-        "INSERT INTO queries(label, params_json, enabled, created_at) "
-        "VALUES('q','{\"countries\":[\"GB\"]}',1,datetime('now'))")
-    conn.executemany(
-        "INSERT INTO jobs(provider, provider_job_id, title, company) "
-        "VALUES(?, ?, 't', 'c')",
-        [("theirstack", "4711"),                          # the feed's own
-         ("pasted", "p3f9a0c1d2e4b5a6978c1"),             # a hash of a paste
-         ("alert-email", "4200"),                         # LinkedIn's number
-         ("theirstack", "https://example.com/jobs/9")])   # url fallback id
-    conn.commit()
-
-    q = load_queries(conn)[0]
-    # Positive control and the fix in one: the feed's id survives, nothing
-    # else does.
-    assert q.exclude_job_ids == ("4711",)
-
-
-def test_rejected_feed_ids_are_the_last_to_fall_off_the_exclusion_list():
-    """The list keeps only the newest ids, so a rejected posting older than
-    that was bought again every time the feed returned it — the one posting
-    the user has said they will never want."""
-    from app.core import db
-    from app.main import RECENT_HELD_IDS, load_queries
-
-    conn = db.connect(":memory:")
-    db.migrate(conn)
-    conn.execute(
-        "INSERT INTO queries(label, params_json, enabled, created_at) "
-        "VALUES('q','{\"countries\":[\"GB\"]}',1,datetime('now'))")
-    conn.executemany(
-        "INSERT INTO jobs(provider, provider_job_id, title, company) "
-        "VALUES('theirstack', ?, 't', 'c')",
-        [(str(10_000 + i),) for i in range(RECENT_HELD_IDS + 5)])
-    conn.execute("INSERT INTO decisions(job_id, kind, decided_at) "
-                 "SELECT id, 'reject', 'x' FROM jobs WHERE provider_job_id='10000'")
-    conn.commit()
-
-    held = load_queries(conn)[0].exclude_job_ids
-    assert len(held) == RECENT_HELD_IDS
-    assert "10000" in held, "the oldest id, rejected, is still excluded"
-    assert "10001" not in held, "positive control: the oldest undecided id is not"
-
-
-def test_the_exclusion_list_is_bounded(tmp_path):
-    """It travels in every request body, so it cannot grow without limit."""
-    from app.core import db
-    from app.main import RECENT_HELD_IDS, load_queries
-
-    conn = db.connect(":memory:")
-    db.migrate(conn)
-    conn.execute(
-        "INSERT INTO queries(label, params_json, enabled, created_at) "
-        "VALUES('q','{\"countries\":[\"GB\"]}',1,datetime('now'))")
-    conn.executemany(
-        "INSERT INTO jobs(provider, provider_job_id, title, company) "
-        "VALUES('theirstack', ?, 't', 'c')",
-        [(str(10_000 + i),) for i in range(RECENT_HELD_IDS + 250)])
-    conn.commit()
-
-    q = load_queries(conn)[0]
-    assert len(q.exclude_job_ids) == RECENT_HELD_IDS
-    # Newest first: the most recently inserted ids are the ones most likely to
-    # come back, so those are the ones worth excluding.
-    assert str(10_000 + RECENT_HELD_IDS + 249) in q.exclude_job_ids
-    assert "10000" not in q.exclude_job_ids
-
 
 # ---------------------------------------------------------------------------
 # Finishing setup, and what "finished" means

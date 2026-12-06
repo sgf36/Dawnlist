@@ -1,9 +1,9 @@
 /**
  * Paddle webhook → licence issuance.
  *
- * Lives in the feed Worker rather than its own, because it writes to the same
- * D1 database the feed reads licences from. Two Workers sharing one database is
- * two things to deploy and one more place for the binding to drift.
+ * Lives in the licensing Worker rather than its own, because it writes to the
+ * same D1 database `/v1/licence` reads licences from. Two Workers sharing one
+ * database is two things to deploy and one more place for the binding to drift.
  *
  * READ server/WEBHOOK-RUNBOOK.md BEFORE CHANGING ANYTHING HERE. The sibling
  * product's webhook broke four times and looked like a different fault each
@@ -22,7 +22,7 @@
  * sets below, or the change that event carries never arrives. The README lists
  * them and what each one does.
  */
-import { planForEvent, capsFor } from './plans.js';
+import { planForEvent, planKeyFor } from './plans.js';
 import { customerDetails, licenceEmail, sendEmail } from './email.js';
 
 const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
@@ -45,15 +45,14 @@ const STATUS_ONLY = new Set([
   'subscription.trialing',
 ]);
 /**
- * A plan change. This is the event that makes "pay more for a higher cap"
- * actually work: without it an upgrade takes the customer's money and leaves
- * their caps exactly where they were.
+ * A plan change. Without it an upgrade takes the customer's money and leaves
+ * the licence recorded on the plan they had left.
  *
  * It fires for many reasons besides a plan change — a new card, a billing
  * address, a scheduled change being applied — so the handler re-derives the
  * plan from the items and writes only when it differs. Treating every one of
- * these as a plan change would rewrite caps on a card update, silently
- * resetting a licence that support had raised by hand.
+ * these as a plan change would rewrite the plan on a card update, silently
+ * resetting a licence that support had changed by hand.
  */
 const UPDATING = new Set([
   'subscription.updated',
@@ -165,7 +164,7 @@ export function newLicenceKey() {
 
 function tierFor(event) {
   // A one-time purchase is the BYO-keys tier; a subscription is managed.
-  // Getting this backwards would give a one-time buyer metered feed access.
+  // Getting this backwards would record a one-time buyer as a subscriber.
   if (event.event_type === 'transaction.completed') {
     const items = event.data?.items || [];
     const recurring = items.some((i) => i.price?.billing_cycle);
@@ -278,10 +277,8 @@ const RECORD_TRANSACTION = `
  */
 const INSERT_LICENCE = `
   INSERT INTO licences (licence_key, tier, status, paddle_subscription_id,
-                        plan, plan_unmatched,
-                        max_postings_per_day, max_refreshes_per_day, max_saved_queries,
-                        delivery_status)
-  SELECT ?1, ?2, 'active', ?3, ?4, 0, ?5, ?6, ?7, 'pending' WHERE true
+                        plan, plan_unmatched, delivery_status)
+  SELECT ?1, ?2, 'active', ?3, ?4, 0, 'pending' WHERE true
   ON CONFLICT DO NOTHING
   RETURNING licence_key`;
 
@@ -292,14 +289,11 @@ const INSERT_LICENCE = `
  */
 const PLAN_CHANGE = `
   UPDATE licences
-     SET plan = ?1, plan_unmatched = 0,
-         max_postings_per_day = ?2,
-         max_refreshes_per_day = ?3,
-         max_saved_queries = ?4
-   WHERE licence_key = ?5
+     SET plan = ?1, plan_unmatched = 0
+   WHERE licence_key = ?2
      AND plan IS NOT ?1
-     AND (?6 IS NULL
-          OR (SELECT last_event_at FROM paddle_subscriptions WHERE subscription_id = ?7) = ?6)`;
+     AND (?3 IS NULL
+          OR (SELECT last_event_at FROM paddle_subscriptions WHERE subscription_id = ?4) = ?3)`;
 
 function stateStatement(env, subscriptionId, event) {
   const { paddleStatus, access } = statusesFor(event);
@@ -464,8 +458,8 @@ async function grant(env, ctx, event) {
   }
 
   const chosen = planForEvent(env, event);
-  const caps = chosen.matched ? capsFor(chosen.plan) : null;
-  const key = caps ? newLicenceKey() : null;
+  const planKey = chosen.matched ? planKeyFor(chosen.plan) : null;
+  const key = planKey ? newLicenceKey() : null;
 
   // One transaction: record the event, create the licence if there is none,
   // then set its status from the newest recorded state. Separately, a
@@ -478,13 +472,9 @@ async function grant(env, ctx, event) {
     statements.push(env.DB.prepare(RECORD_TRANSACTION).bind(event.data.id, subscriptionId));
   }
   let insertAt = -1;
-  if (caps) {
-    // The caps the customer actually paid for. Before plans, every licence
-    // fell back to the Worker's anti-abuse default and paying more bought
-    // nothing at all.
+  if (planKey) {
     insertAt = statements.push(env.DB.prepare(INSERT_LICENCE).bind(
-      key, tierFor(event), subscriptionId, caps.plan,
-      caps.max_postings_per_day, caps.max_refreshes_per_day, caps.max_saved_queries)) - 1;
+      key, tierFor(event), subscriptionId, planKey)) - 1;
   }
   statements.push(env.DB.prepare(LICENCE_SYNC).bind(subscriptionId));
   statements.push(env.DB.prepare(LICENCE_BY_SUBSCRIPTION).bind(subscriptionId));
@@ -501,7 +491,7 @@ async function grant(env, ctx, event) {
       await recordDelivery(env, key, 'skipped', 'inactive_at_issue');
       return { ok: true, action: 'issued_inactive' };
     }
-    await deliverLicence(env, ctx, event, key, caps, subscriptionId);
+    await deliverLicence(env, ctx, event, key, subscriptionId);
     return { ok: true, action: 'issued' };
   }
   if (licence) {
@@ -531,11 +521,11 @@ async function grant(env, ctx, event) {
  * customer who does not receive the email can be sent it again; a customer
  * charged twice cannot be un-charged so easily.
  */
-async function deliverLicence(env, ctx, event, key, caps, subscriptionId) {
+async function deliverLicence(env, ctx, event, key, subscriptionId) {
   const work = (async () => {
     let outcome;
     try {
-      outcome = await sendLicence(env, event, key, caps, subscriptionId);
+      outcome = await sendLicence(env, event, key, subscriptionId);
     } catch (err) {
       // Anything unforeseen still ends in a recorded outcome. Uncaught, it
       // turned a committed licence into a 500 and a Paddle retry when run
@@ -550,7 +540,7 @@ async function deliverLicence(env, ctx, event, key, caps, subscriptionId) {
   else await work;
 }
 
-async function sendLicence(env, event, key, caps, subscriptionId) {
+async function sendLicence(env, event, key, subscriptionId) {
   const who = await customerDetails(env, event);
   if (!who.email) {
     // Logged loudly and by cause. This is the failure that strands a paying
@@ -561,7 +551,6 @@ async function sendLicence(env, event, key, caps, subscriptionId) {
   }
   const mail = licenceEmail({
     licenceKey: key,
-    postingsPerDay: caps.max_postings_per_day,
     lang: who.lang,
   });
   const sent = await sendEmail(env, { to: who.email, ...mail });
@@ -619,7 +608,7 @@ async function update(env, event) {
     ? await env.DB.prepare(LICENCE_BY_SUBSCRIPTION).bind(subscriptionId).first()
     : null;
   const chosen = planForEvent(env, event);
-  const caps = row && chosen.matched && chosen.plan !== row.plan ? capsFor(chosen.plan) : null;
+  const planKey = row && chosen.matched && chosen.plan !== row.plan ? planKeyFor(chosen.plan) : null;
   // Read the previous plan BEFORE the update. Do not rely on the driver
   // handing back a detached row: if it returns a live reference, the UPDATE
   // rewrites it and the "from" reported here becomes the value it was changed
@@ -635,10 +624,9 @@ async function update(env, event) {
       stateStatement(env, subscriptionId, event),
       env.DB.prepare(LICENCE_SYNC).bind(subscriptionId),
     ];
-    if (caps) {
+    if (planKey) {
       statements.push(env.DB.prepare(PLAN_CHANGE).bind(
-        caps.plan, caps.max_postings_per_day, caps.max_refreshes_per_day,
-        caps.max_saved_queries, row.licence_key, occurredAt(event), subscriptionId));
+        planKey, row.licence_key, occurredAt(event), subscriptionId));
     }
     results = await env.DB.batch(statements);
   }
@@ -651,18 +639,12 @@ async function update(env, event) {
   }
   if (!chosen.matched) {
     // Do NOT fall back here. It would DOWNGRADE a paying customer to Standard
-    // because a price id was not configured. Leave the caps alone and say so.
-    console.warn('paddle: subscription.updated matched no plan; caps unchanged',
+    // because a price id was not configured. Leave the plan alone and say so.
+    console.warn('paddle: subscription.updated matched no plan; plan unchanged',
                  { had: row.plan || 'unset' });
     return { ok: true, action: 'update_unmatched_ignored' };
   }
-  if (!caps) return { ok: true, action: 'update_no_plan_change' };
+  if (!planKey) return { ok: true, action: 'update_no_plan_change' };
   if (results[2].meta.changes !== 1) return { ok: true, action: 'stale_ignored' };
-
-  // Today's usage is deliberately NOT reset. An upgrade raises the ceiling,
-  // which immediately gives back headroom on the same day; a downgrade lowers
-  // it, and a customer already above the new cap simply has no headroom until
-  // tomorrow. Zeroing the meter on either would make repeated plan changes a
-  // way to fetch without limit.
-  return { ok: true, action: 'plan_changed', from: previous, to: caps.plan };
+  return { ok: true, action: 'plan_changed', from: previous, to: planKey };
 }

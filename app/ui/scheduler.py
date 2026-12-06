@@ -21,7 +21,7 @@ from typing import Callable
 from PySide6.QtCore import QDate, QDateTime, QLocale, QObject, QTime, QTimer, Signal
 
 from app.core import schedule
-from app.core.run_report import (COMPLETE, ERROR, FETCH_FAILED, KEY, LIMIT,
+from app.core.run_report import (COMPLETE, ERROR, FETCH_FAILED, KEY,
                                  NOT_CONFIGURED, NOT_ENTITLED, PARTIAL,
                                  RunReport, report_from_error)
 from app.i18n import current_locale, tr
@@ -208,10 +208,6 @@ def describe_report(report: RunReport, *, now: datetime,
     kind = report.kind
     if kind == COMPLETE:
         return describe_complete(report)
-    if kind == LIMIT:
-        reset = schedule.next_utc_midnight(now, to_local)
-        return tr("run.limit_reached", count=report.refreshes_per_day,
-                  reset=format_clock(reset))
     key = {PARTIAL: "run.partial", FETCH_FAILED: "run.fetch_failed",
            NOT_CONFIGURED: "run.not_configured",
            NOT_ENTITLED: "run.not_entitled", KEY: "run.key_problem",

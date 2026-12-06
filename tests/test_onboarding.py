@@ -170,7 +170,7 @@ def test_a_sample_too_short_to_calibrate_is_a_setup_failure():
     nothing on screen saying why — and it read as the user's fault."""
     reasons = CalibrationResult(items=[item("0")]).blocking_reasons()
     assert len(reasons) == 1
-    assert "setup problem" in reasons[0]
+    assert "setup step" in reasons[0]
     assert "1 of the 8" in reasons[0]
 
 
@@ -185,19 +185,18 @@ def test_an_empty_sample_says_the_same_thing():
     assert reasons and "0 of the 8" in reasons[0]
 
 
-def test_an_unpaid_copy_is_told_that_and_not_that_the_market_was_quiet():
-    """"Check a search is switched on and the feed is reachable" describes a
-    quiet market. Shown to somebody who has not subscribed it is an instruction
-    to fix the one thing that was never wrong."""
+def test_a_missing_source_is_named_and_not_called_a_quiet_market():
+    """A short-sample sentence shown to somebody whose real problem is that no
+    alert folder is chosen sends them to fix the one thing that was never
+    wrong."""
     reasons = CalibrationResult(
-        items=[], no_feed="No licence key found.").blocking_reasons()
+        items=[], no_feed="No job-alert folder is chosen yet.").blocking_reasons()
     assert len(reasons) == 1
-    assert "no subscription or access code" in reasons[0]
-    assert "check a search is switched on" not in reasons[0]
+    assert "No job-alert folder is chosen yet." in reasons[0]
+    assert "postings it needs" not in reasons[0]
 
-    # POSITIVE CONTROL: with nothing wrong at the feed, the old sentence is
-    # still the right one — a short sample really can be a quiet morning.
-    assert "check a search is switched on" in (
+    # POSITIVE CONTROL: with the source fine, a short sample says so.
+    assert "postings it needs" in (
         CalibrationResult(items=[]).blocking_reasons()[0])
 
 

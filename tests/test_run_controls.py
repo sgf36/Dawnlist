@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from app.core import db, schedule  # noqa: E402
 from app.core.api_key import KeyProblem  # noqa: E402
-from app.core.run_report import COMPLETE, KEY, LIMIT, RunReport  # noqa: E402
+from app.core.run_report import COMPLETE, KEY, RunReport  # noqa: E402
 from app.ui.review import ReviewWindow  # noqa: E402
 from app.ui.scheduler import (RunBinding, RunController, describe_report,  # noqa: E402
                               format_clock, format_when, last_run_text,
@@ -240,17 +240,6 @@ def test_the_last_run_line_uses_local_time_and_says_when_not_today(qapp):
     assert last_run_text(None, started_today=False) == "No run yet"
 
 
-def test_the_limit_names_its_number_and_when_it_resets(qapp):
-    plus_one = timezone(timedelta(hours=1))
-    text = describe_report(
-        RunReport(LIMIT, detail="Daily refresh cap reached (3)",
-                  refreshes_per_day=3),
-        now=datetime(2026, 9, 11, 10, 0, tzinfo=plus_one),
-        to_local=lambda m: m.astimezone(plus_one))
-    assert "3 refreshes" in text and "UTC" in text
-    assert format_clock(time(1, 0)) in text
-
-
 def test_status_text_reports_a_failed_or_partial_run_once(qapp, conn):
     from app.ui.adapter import run_status
 
@@ -305,19 +294,6 @@ def test_nothing_is_offered_before_the_run_time(win, conn):
     binding.show_latest()
     assert win.btn_run_now.isHidden()
     assert win.run_status.isHidden()
-
-
-def test_finishing_reloads_and_names_the_limit(qapp, win, conn, settle):
-    clock = Clock(datetime(2026, 9, 11, 9, 0, tzinfo=UTC))
-    report = RunReport(LIMIT, refreshes_per_day=3)
-    ctl, binding, reloads = bound(win, conn, clock, work=lambda: report)
-    binding.show_latest()
-    ctl.run_now()
-    settle(lambda: len(reloads) == 2, what="the reload after the run")
-    assert "3 refreshes" in win.run_status.text()
-    ctl.tick()
-    assert "3 refreshes" in win.run_status.text(), (
-        "the next tick must not replace the run's own explanation")
 
 
 def test_a_hidden_window_hears_about_the_run_through_notify(qapp, win, conn, settle):

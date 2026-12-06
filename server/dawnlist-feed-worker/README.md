@@ -1,8 +1,26 @@
 # dawnlist-feed-worker
 
-The feed proxy. Holds the provider keys, meters per licence in D1, caches
-across users within each Cloudflare data centre (the Cache API is not global),
-and makes the provider a config value rather than a code path.
+The licensing Worker. It answers `/v1/licence` for the desktop app and does the
+bookkeeping behind it: Paddle subscriptions (`/paddle/webhook`), Mac App Store
+and Microsoft Store purchases (`/v1/apple`, `/v1/microsoft`,
+`/v1/microsoft/ticket`), codes (`/redeem` and the `/admin/*` console), licence
+email delivery and a daily retention purge.
+
+The name is history. Until 2.0 this Worker also proxied a paid job search
+(`/v1/search`, `/v1/plan`). From 2.0 the app reads postings the user brings —
+their own job-alert emails and pasted adverts — so those routes were removed
+and now answer 404. The Worker keeps its name because renaming it would change
+the workers.dev URL every shipped build has baked in. `DEPLOY-RUNBOOK.md`
+section 0 has the 2.0 deploy.
+
+## Tests
+
+```bash
+node --test "test/*.test.mjs"
+```
+
+No dependencies to install: the tests run on Node 22.5 or later against a real
+SQLite engine (`node:sqlite`), not a stub.
 
 ## Deploy
 
@@ -12,13 +30,13 @@ and makes the provider a config value rather than a code path.
 npx wrangler d1 create dawnlist
 # put the returned database_id into wrangler.jsonc
 npx wrangler d1 execute dawnlist --remote --file=./schema.sql
-npx wrangler secret put THEIRSTACK_API_KEY
 npx wrangler deploy
 ```
 
 `schema.sql` is the whole schema as it stands after every migration, so a
 database created from it needs none of them — applying one would stop at
-"duplicate column name".
+"duplicate column name". The secrets a working deploy needs are listed in
+`DEPLOY-RUNBOOK.md` section 3.
 
 ### The existing database — migrations, never schema.sql
 
@@ -55,45 +73,14 @@ applies every migration, and fails if the result differs from `schema.sql`.
 2. **"Wrangler said success" proves a value was stored, not that it was the
    right one.** Verify behaviour, not the deploy message.
 
-## Caps
+## Plans
 
-Per-licence columns override the Worker defaults (10 saved queries, 3
-refreshes/day, 700 postings/day), so one licence can be raised without a
-deploy.
-
-**The cap is counted in postings FETCHED, and that is not interchangeable with
-postings assessed.** The billable event is the fetch — 1 credit = 1 job
-RETURNED — and it happens before the free local screen runs. Capping the
-assessed count instead would govern roughly a tenth of variable cost and leave
-the rest open: a licence could spend an unbounded amount of credit without ever
-tripping it. The spec's "target 30–60 reaching assessment" dial is a
-*consequence* of this cap, not the cap itself — measured 2026-09-07, ~513
-fetched/day yields ~68–93 reaching assessment.
-
-Three properties the tests in `test/caps.test.mjs` hold in place:
-
-1. **The cap cannot be overshot.** The page size is clamped to the licence's
-   remaining headroom before the upstream call, so the request that crosses the
-   cap lands exactly on it rather than a full page past it.
-2. **Being capped is always reported.** `include_total_results` rides along on
-   the page we were fetching anyway — free — so the response can say how many
-   postings matched and how many were skipped. A separate `limit=1` sizing call
-   would cost a credit ("a count costs one record"); do not add one.
-3. **A cache hit spends the receiving licence's allowance.** Metering the
-   upstream fetch instead would make the cache an unmetered bypass, and would
-   make two users' caps depend on who ran the query first. Spencer still pays
-   only once **per data centre**: the Cache API is local to each Cloudflare
-   location, so the same search from users served by two locations is fetched,
-   and billed, twice. Rows the user already holds (`excludeJobIds`) are removed
-   from a cache hit before it is cut and metered, so nobody pays twice for a
-   posting they have.
-
-The default of 700/day is an **anti-abuse ceiling, not a product tier**. A
-comprehensive UK user measures ~513 fetched/day, so the default sits above
-normal use: it stops a runaway query, it does not decide coverage. If the cap
-is ever set low enough to shape what the user sees, that is a pricing decision
-and belongs in the licence row, not here. Full working:
-`Apps/Claude/dawnlist-credit-cap-assessment.md`.
+A plan is a name — `standard`, `global`, `trial` or `owner` (`src/plans.js`) —
+written to `licences.plan` and returned by `/v1/licence`. Until 2.0 each plan
+also carried daily posting and refresh caps for the job search; those went with
+the search. The cap columns are still on `licences` (nullable, unused by the
+Worker) and `usage_daily` is still in the database, kept for the privacy
+policy's retention promise; migration 015 says why neither was dropped.
 
 ## Paddle notification destination — the events it must send
 
@@ -111,7 +98,7 @@ these. Anything else it sends is acknowledged and ignored.
 | `subscription.created` | grant | Issues the licence and emails it — only if a price matches a configured plan |
 | `subscription.activated` | grant | Issues if none exists; restores access |
 | `transaction.completed` | grant, refund | Issues if none exists (a one-time purchase has no subscription events); records which subscription the payment was for, which is how a refund finds its licence |
-| `subscription.updated` | update | A plan change moves the caps; its `status` also carries pauses, cancellations and past-due renewals |
+| `subscription.updated` | update | A plan change moves the licence's plan; its `status` also carries pauses, cancellations and past-due renewals |
 | `subscription.canceled` | cancel | Access ends (`expired`) |
 | `subscription.paused` | pause | Access ends (`expired`) |
 | `subscription.resumed` | resume | Access restored (`active`) |
@@ -166,35 +153,22 @@ npx wrangler d1 execute dawnlist --remote --command \
 
 ## Deployed
 
-Live at **https://dawnlist-feed-worker.sgf36.workers.dev** (deployed 2026-09-06,
-account `spencer@spencerfields.com`, D1 `dawnlist` = `8c272845-1e82-4660-ab71-01bef14c897e`,
-region WEUR).
+Live at **https://dawnlist-feed-worker.sgf36.workers.dev** (first deployed
+2026-09-06, account `spencer@spencerfields.com`, D1 `dawnlist` =
+`8c272845-1e82-4660-ab71-01bef14c897e`, region WEUR).
 
-**It is inert.** The `licences` table is empty, so every request is refused before
-it can reach a provider. Verified by behaviour rather than by the deploy message:
+What a healthy 2.0 deploy answers, verified by behaviour rather than by the
+deploy message:
 
-| Request | Expected | Actual |
-|---|---|---|
-| `GET /health` | reads D1, lists providers | `{"ok":true,"providers":["theirstack"]}` |
-| `POST /v1/search`, no auth | 401 | 401 `no_licence` |
-| `POST /v1/search`, bogus licence | 403 | 403 `unknown_licence` |
-| `GET /nope` | 404 | 404 `not_found` |
+| Request | Expected |
+|---|---|
+| `GET /health` | 200 `{"ok":true}` |
+| `GET /v1/licence`, no auth | 401 `no_licence` |
+| `GET /v1/licence`, unknown licence | 403 `unknown_licence` |
+| `GET /v1/licence`, active licence | 200, `ok`, `status`, `plan`, `role`, `granted_by_code`, `purchased` |
+| `POST /v1/search` (removed in 2.0) | 404 `not_found` |
+| `GET /nope` | 404 `not_found` |
 
-**No secrets are installed yet**, deliberately — a live feed key on a public
-endpoint is not something to add before it is needed. To make search work:
-
-```bash
-npx wrangler secret put THEIRSTACK_API_KEY
-```
-
-Type that literally. The command takes the secret's **name**; the value goes at
-the interactive prompt only. Putting the value in the command creates a secret
-whose *name* is the credential and leaves the real one unset — that exact
-mistake cost four broken deploys on the EasyPost webhook Worker.
-
-Issuing a licence (nothing works until one exists):
-
-```bash
-npx wrangler d1 execute dawnlist --remote --command \
-  "INSERT INTO licences (licence_key, tier) VALUES ('<key>', 'managed')"
-```
+Licences are issued by a Paddle purchase, a store purchase or a code minted in
+the admin console — never by hand-typed SQL with a key on the command line,
+because Wrangler's logs record whole command lines.

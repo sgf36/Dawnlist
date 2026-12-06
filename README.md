@@ -164,8 +164,8 @@ app/feed/base.py         provider adapter contract + rate limiting
 app/feed/alert_email.py  job-alert digests the user drags in — no scraping
 app/onboarding/          CV extraction, factsheet rules, the calibration gate
 app/main.py              entry point: --run-once, --board, --audit, --doctor
-app/feed/theirstack.py   the P0-validated adapter, with delta pulls
-server/                  the Cloudflare feed proxy: metering, cache, failover
+app/feed/mailbox.py      the daily source: the user's job-alert folder, read-only
+server/                  the Cloudflare licensing Worker: licences, codes, Paddle, Apple
 tools/render_ui.py       renders the window to PNG — look at it, don't trust the test
 tools/translate_catalog.py  generates the 48 outstanding locale catalogues
 tests/                   the golden set: every case cites the failure it encodes

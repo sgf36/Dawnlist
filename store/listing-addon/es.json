@@ -1,4 +1,4 @@
 {
   "name": "Suscripción mensual a Dawnlist",
-  "description": "Requiere tu propia clave de API de Anthropic. Se renueva cada mes hasta que la canceles. Desbloquea durante un mes el listado diario de empleos, el análisis de ofertas y los borradores de mensajes."
+  "description": "Desbloquea durante un mes la ejecución diaria de Dawnlist: leer tus alertas de empleo, evaluar cada oferta frente a tu perfil y redactar tus mensajes. Se renueva cada mes hasta que la canceles. Sigue haciendo falta tu propia clave de API de Anthropic."
 }
