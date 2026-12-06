@@ -10,7 +10,7 @@ price came down from $79 to $9.99 (US) / £9.99 (UK) — Spencer's decision of
 2026-12-04.
 
 WHAT --apply DOES. One `subscriptionPrices` POST per territory, starting
-today: USA at the $9.99 point, GBR at the £9.99 point, and every other
+two days from today (Apple answers 409 for any start date sooner than that): USA at the $9.99 point, GBR at the £9.99 point, and every other
 territory at Apple's own EQUALISATION of the $9.99 point (what Apple would
 pick to match it in that currency). Equalisation is read from
 `subscriptionPricePoints/{id}/equalizations`, never computed here.
@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
-from datetime import date
+from datetime import date, timedelta
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
@@ -34,6 +34,8 @@ from tools.asc import call, errs  # noqa: E402
 
 SUBSCRIPTION = "6809984690"
 TARGETS = {"USA": 9.99, "GBR": 9.99}
+#: Apple refuses a price change that starts sooner than this.
+LEAD_DAYS = 2
 
 
 def _paged(url: str, limit_pages: int = 20) -> list[dict]:
@@ -108,7 +110,7 @@ def main() -> int:
               "Spencer has approved the price.")
         return 0
 
-    start = date.today().isoformat()
+    start = (date.today() + timedelta(days=LEAD_DAYS)).isoformat()
     failed = []
     for terr, p in plan.items():
         st, err = post_price(p["id"], start)
