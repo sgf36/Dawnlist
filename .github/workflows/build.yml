@@ -111,9 +111,17 @@ jobs:
       # Audits the LOCKS rather than an installed environment, so it covers the
       # macOS-only and Linux-only packages this runner never installs. It exits
       # non-zero on a known vulnerability, which is the point of running it.
+      #
+      # ONE ACCEPTED EXCEPTION. CVE-2026-137940 is in Pillow's ImageMath
+      # (INT32_MIN / -1). No fixed Pillow exists: 13.0.0 is the newest release
+      # and the affected one. Dawnlist never calls ImageMath — Pillow is used
+      # only by packaging/build_msix.py to open our own icon — so the bug is
+      # unreachable. Remove this --ignore-vuln as soon as Pillow ships a fix
+      # and the lock moves to it; never add another without the same reasoning.
       - name: Known vulnerabilities in what CI installs
         run: |
           pip-audit --require-hashes --desc \
+            --ignore-vuln CVE-2026-137940 \
             -r requirements.lock.txt \
             -r requirements-dev.lock.txt \
             -r requirements-audit.lock.txt
