@@ -455,7 +455,7 @@
   "settings.admin_revoked": "E wepụrụ {code}. Ọ ga-akwụsị ịrụ ọrụ na mgbalị ọzọ.",
   "settings.admin_uses_tip": "Ugboro ole a ga-eji koodu a mee ihe. Ọ bụghị mgbe ọ bụla 1 maka onye nyocha.",
   "settings.code_redeemed": "Anabatara koodu — echekwala ikike gị.",
-  "settings.clickup_body": "Connect your ClickUp workspace to sync opportunities both ways. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
+  "settings.clickup_body": "Connect your ClickUp workspace to bring your opportunities into Dawnlist. Dawnlist reads from ClickUp; it does not change anything there. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
   "settings.clickup_connect": "Connect",
   "settings.clickup_connected": "Connected — {fields} fields discovered from your list.",
   "settings.clickup_discovering": "Reading your ClickUp list…",

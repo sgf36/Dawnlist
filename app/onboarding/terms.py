@@ -32,7 +32,7 @@ from datetime import datetime, timezone
 #: document they are agreeing to, and it is what decides whether somebody who
 #: agreed before is asked again. A stale value here means people are recorded
 #: as having accepted terms they were never shown.
-TERMS_LAST_UPDATED = "2026-12-04"
+TERMS_LAST_UPDATED = "2026-12-22"
 
 ACCEPTED_VERSION_KEY = "terms_accepted_version"
 ACCEPTED_AT_KEY = "terms_accepted_at"

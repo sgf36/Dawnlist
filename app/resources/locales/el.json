@@ -455,7 +455,7 @@
   "settings.admin_revoked": "Ο {code} ανακλήθηκε. Παύει να λειτουργεί από την επόμενη προσπάθεια.",
   "settings.admin_uses_tip": "Πόσες φορές μπορεί να εξαργυρωθεί αυτός ο κωδικός. Ποτέ 1 για κριτή.",
   "settings.code_redeemed": "Ο κωδικός έγινε αποδεκτός — η άδεια χρήσης σας αποθηκεύτηκε.",
-  "settings.clickup_body": "Connect your ClickUp workspace to sync opportunities both ways. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
+  "settings.clickup_body": "Connect your ClickUp workspace to bring your opportunities into Dawnlist. Dawnlist reads from ClickUp; it does not change anything there. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
   "settings.clickup_connect": "Connect",
   "settings.clickup_connected": "Connected — {fields} fields discovered from your list.",
   "settings.clickup_discovering": "Reading your ClickUp list…",

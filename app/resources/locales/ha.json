@@ -455,7 +455,7 @@
   "settings.admin_revoked": "An janye {code}. Zai daina aiki a yunƙurin na gaba.",
   "settings.admin_uses_tip": "Sau nawa za a iya amfani da wannan lambar. Kada ya zama 1 don mai bincike.",
   "settings.code_redeemed": "An karɓi lambar — an ajiye lasisinka.",
-  "settings.clickup_body": "Connect your ClickUp workspace to sync opportunities both ways. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
+  "settings.clickup_body": "Connect your ClickUp workspace to bring your opportunities into Dawnlist. Dawnlist reads from ClickUp; it does not change anything there. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
   "settings.clickup_connect": "Connect",
   "settings.clickup_connected": "Connected — {fields} fields discovered from your list.",
   "settings.clickup_discovering": "Reading your ClickUp list…",

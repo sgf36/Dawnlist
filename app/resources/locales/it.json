@@ -455,7 +455,7 @@
   "settings.admin_revoked": "{code} revocato. Smetterà di funzionare al prossimo tentativo.",
   "settings.admin_uses_tip": "Quante volte questo codice può essere riscattato. Mai 1 per un revisore.",
   "settings.code_redeemed": "Codice accettato — la tua licenza è stata salvata.",
-  "settings.clickup_body": "Connect your ClickUp workspace to sync opportunities both ways. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
+  "settings.clickup_body": "Connect your ClickUp workspace to bring your opportunities into Dawnlist. Dawnlist reads from ClickUp; it does not change anything there. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
   "settings.clickup_connect": "Connect",
   "settings.clickup_connected": "Connected — {fields} fields discovered from your list.",
   "settings.clickup_discovering": "Reading your ClickUp list…",

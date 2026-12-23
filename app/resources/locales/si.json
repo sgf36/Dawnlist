@@ -455,7 +455,7 @@
   "settings.admin_revoked": "{code} ඉවත් කරන ලදී. එය ඊළඟ උත්සාහයේදී ක්‍රියා විරහිත වේ.",
   "settings.admin_uses_tip": "මෙම කේතය මුදවා ගත හැකි වාර ගණන. සමාලෝචකයෙකු සඳහා කිසිවිටෙක 1 නොවිය යුතුය.",
   "settings.code_redeemed": "කේතය පිළිගන්නා ලදී — ඔබේ බලපත්‍රය සුරකින ලදී.",
-  "settings.clickup_body": "Connect your ClickUp workspace to sync opportunities both ways. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
+  "settings.clickup_body": "Connect your ClickUp workspace to bring your opportunities into Dawnlist. Dawnlist reads from ClickUp; it does not change anything there. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
   "settings.clickup_connect": "Connect",
   "settings.clickup_connected": "Connected — {fields} fields discovered from your list.",
   "settings.clickup_discovering": "Reading your ClickUp list…",

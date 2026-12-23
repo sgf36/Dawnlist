@@ -455,7 +455,7 @@
   "settings.admin_revoked": "{code} ihoxisiwe. Iyeka ukusebenza ekuzameni okulandelayo.",
   "settings.admin_uses_tip": "Ingaki izikhathi le khodi engasetshenziswa ngazo. Ungalokothi ukhethe u-1 kumhloli.",
   "settings.code_redeemed": "Ikhodi yamukelwe — ilayisensi yakho ilondoloziwe.",
-  "settings.clickup_body": "Connect your ClickUp workspace to sync opportunities both ways. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
+  "settings.clickup_body": "Connect your ClickUp workspace to bring your opportunities into Dawnlist. Dawnlist reads from ClickUp; it does not change anything there. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
   "settings.clickup_connect": "Connect",
   "settings.clickup_connected": "Connected — {fields} fields discovered from your list.",
   "settings.clickup_discovering": "Reading your ClickUp list…",

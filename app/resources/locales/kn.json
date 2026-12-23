@@ -455,7 +455,7 @@
   "settings.admin_revoked": "{code} ಹಿಂಪಡೆಯಲಾಗಿದೆ. ಮುಂದಿನ ಪ್ರಯತ್ನದಲ್ಲಿ ಇದು ಕಾರ್ಯನಿರ್ವಹಿಸುವುದನ್ನು ನಿಲ್ಲಿಸುತ್ತದೆ.",
   "settings.admin_uses_tip": "ಈ ಕೋಡ್ ಅನ್ನು ಎಷ್ಟು ಬಾರಿ ಬಳಸಿಕೊಳ್ಳಬಹುದು. ಪರಿಶೀಲಕರಿಗಾಗಿ ಎಂದಿಗೂ 1 ಆಗಿರಬಾರದು.",
   "settings.code_redeemed": "ಕೋಡ್ ಸ್ವೀಕರಿಸಲಾಗಿದೆ — ನಿಮ್ಮ ಲೈಸೆನ್ಸ್ ಉಳಿಸಲಾಗಿದೆ.",
-  "settings.clickup_body": "Connect your ClickUp workspace to sync opportunities both ways. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
+  "settings.clickup_body": "Connect your ClickUp workspace to bring your opportunities into Dawnlist. Dawnlist reads from ClickUp; it does not change anything there. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
   "settings.clickup_connect": "Connect",
   "settings.clickup_connected": "Connected — {fields} fields discovered from your list.",
   "settings.clickup_discovering": "Reading your ClickUp list…",
