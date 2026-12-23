@@ -455,7 +455,7 @@
   "settings.admin_revoked": "{code}가 회수되었습니다. 다음 시도부터 작동하지 않습니다.",
   "settings.admin_uses_tip": "이 코드를 사용할 수 있는 횟수입니다. 심사자에게는 절대 1로 설정하지 마십시오.",
   "settings.code_redeemed": "코드가 승인되었습니다 — 라이선스가 저장되었습니다.",
-  "settings.clickup_body": "Connect your ClickUp workspace to sync opportunities both ways. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
+  "settings.clickup_body": "Connect your ClickUp workspace to bring your opportunities into Dawnlist. Dawnlist reads from ClickUp; it does not change anything there. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
   "settings.clickup_connect": "Connect",
   "settings.clickup_connected": "Connected — {fields} fields discovered from your list.",
   "settings.clickup_discovering": "Reading your ClickUp list…",

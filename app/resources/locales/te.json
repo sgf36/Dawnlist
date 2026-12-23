@@ -455,7 +455,7 @@
   "settings.admin_revoked": "{code} ఉపసంహరించబడింది. తదుపరి ప్రయత్నంలో అది పనిచేయడం ఆగిపోతుంది.",
   "settings.admin_uses_tip": "ఈ కోడ్‌ను ఎన్ని సార్లు రిడీమ్ చేసుకోవచ్చు. రివ్యూయర్ కోసం ఎప్పుడూ 1 ఉండకూడదు.",
   "settings.code_redeemed": "కోడ్ ఆమోదించబడింది — మీ లైసెన్స్ సేవ్ చేయబడింది.",
-  "settings.clickup_body": "Connect your ClickUp workspace to sync opportunities both ways. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
+  "settings.clickup_body": "Connect your ClickUp workspace to bring your opportunities into Dawnlist. Dawnlist reads from ClickUp; it does not change anything there. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
   "settings.clickup_connect": "Connect",
   "settings.clickup_connected": "Connected — {fields} fields discovered from your list.",
   "settings.clickup_discovering": "Reading your ClickUp list…",

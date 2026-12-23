@@ -455,7 +455,7 @@
   "settings.admin_revoked": "Đã thu hồi {code}. Mã sẽ ngừng hoạt động ở lần thử tiếp theo.",
   "settings.admin_uses_tip": "Số lần mã này có thể được sử dụng. Không bao giờ đặt là 1 đối với người thẩm định.",
   "settings.code_redeemed": "Mã đã được chấp nhận — giấy phép của bạn đã được lưu.",
-  "settings.clickup_body": "Connect your ClickUp workspace to sync opportunities both ways. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
+  "settings.clickup_body": "Connect your ClickUp workspace to bring your opportunities into Dawnlist. Dawnlist reads from ClickUp; it does not change anything there. Create a personal API token at app.clickup.com → Settings → Apps, and paste it here. Dawnlist stores it in your credential manager — never in a file.",
   "settings.clickup_connect": "Connect",
   "settings.clickup_connected": "Connected — {fields} fields discovered from your list.",
   "settings.clickup_discovering": "Reading your ClickUp list…",
