@@ -22,7 +22,7 @@
     "Uses your own Anthropic key — you hold it, you see the usage"
   ],
   "short_description": "Dawnlist reads the job alerts you already get, judges each posting against a brief it builds with you from your own CVs, and hands you a ranked shortlist with the reasons stated. Rejections stay visible. It drafts your follow-ups and never sends them. Runs on your own Anthropic API key.",
-  "release_notes": "Dawnlist 2.0 reads the job alerts you already get. Save your searches on the job boards you use, have them email you new roles, and choose the mail folder they are filed into in Settings. Each day Dawnlist reads what arrived there — read-only, nothing moved or marked as read — and judges every posting against your brief.\n\nDawnlist no longer runs its own job feed, and the subscription price has come down to match. Dropping alert emails in, pasting a posting and importing one from its LinkedIn URL all work as before.",
+  "release_notes": "The ClickUp section of Settings now says exactly what it does: Dawnlist reads your opportunities from ClickUp and does not change anything there.\n\nOur terms of use were updated on 22 December 2026. The next time you open Dawnlist you will be asked to read and accept them before carrying on.\n\nThis update also includes a security fix for the part of Dawnlist that reads PDF files, such as your CV.",
   "screenshot_captions": [
     "Your shortlist, with the reasons — and the rejections still visible",
     "When a rule reaches too far, it tells you",

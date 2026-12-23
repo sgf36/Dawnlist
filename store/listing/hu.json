@@ -40,5 +40,5 @@
     "jelentkezés-követő",
     "munkakeresés"
   ],
-  "release_notes": "A Dawnlist 2.0 azokat az állásértesítőket olvassa, amelyeket már most is megkapsz. Told el a kereséseidet az általad használt állásportálokon, küldesd magadnak e-mailben az új állásokat, és a Beállításokban válaszd ki azt a levelezőmappát, ahová rendeződnek. A Dawnlist minden nap beolvassa, ami oda érkezett – csak olvasásra, semmi nem kerül át és nem lesz olvasottnak jelölve –, és minden hirdetést kiértékel a szempontrendszered alapján.\n\nA Dawnlistnek már nincs saját hirdetésfolyama, és az előfizetés ára ennek megfelelően csökkent. Az értesítő e-mailek bedobása, a hirdetések beillesztése és a LinkedIn-URL-ről történő importálás a korábbiak szerint működik."
+  "release_notes": "A Beállítások ClickUp szakasza mostantól pontosan azt írja le, amit valójában csinál: a Dawnlist beolvassa a lehetőségeit a ClickUpból, és ott semmit nem módosít.\n\nA felhasználási feltételeink 2026. december 22-én frissültek. A Dawnlist következő megnyitásakor megkérjük, hogy olvassa el és fogadja el őket, mielőtt folytatná.\n\nEz a frissítés biztonsági javítást is tartalmaz a Dawnlist azon részéhez, amely a PDF-fájlokat, például az önéletrajzát olvassa be."
 }

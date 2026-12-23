@@ -40,5 +40,5 @@
     "başvuru takip",
     "iş bulma"
   ],
-  "release_notes": "Dawnlist 2.0, zaten aldığınız iş uyarılarını okur. Kullandığınız iş sitelerinde aramalarınızı kaydedin, yeni ilanların size e-postayla gelmesini ayarlayın ve Ayarlar'dan bunların taşındığı posta klasörünü seçin. Dawnlist her gün oraya ne geldiğini okur — yalnızca okuma amaçlı, hiçbir şey taşınmaz veya okundu işaretlenmez — ve her ilanı özetinize göre değerlendirir.\n\nDawnlist'in artık kendi iş ilanı akışı yok ve abonelik fiyatı buna uygun olarak düştü. Uyarı e-postalarını içeri bırakmak, bir ilanı yapıştırmak ve bir ilanı LinkedIn URL'sinden içe aktarmak eskisi gibi çalışır."
+  "release_notes": "Ayarlar'daki ClickUp bölümü artık tam olarak ne yaptığını söylüyor: Dawnlist, fırsatlarınızı ClickUp'tan okur ve orada hiçbir şeyi değiştirmez.\n\nKullanım koşullarımız 22 Aralık 2026 tarihinde güncellendi. Dawnlist'i bir sonraki açışınızda, devam etmeden önce bunları okumanız ve kabul etmeniz istenecek.\n\nBu güncelleme ayrıca Dawnlist'in CV'niz gibi PDF dosyalarını okuyan bölümüne yönelik bir güvenlik düzeltmesi içeriyor."
 }

@@ -40,5 +40,5 @@
     "rastreador de candidaturas",
     "procura de trabalho"
   ],
-  "release_notes": "O Dawnlist 2.0 lê os alertas de emprego que já recebe. Guarde as suas pesquisas nos sites de emprego que utiliza, peça que lhe enviem as novas ofertas por e-mail e escolha nas Definições a pasta de e-mail onde ficam arquivadas. Todos os dias, o Dawnlist lê o que lá chegou — só de leitura, nada é movido nem marcado como lido — e avalia cada oferta face ao seu perfil.\n\nO Dawnlist deixou de ter um feed de ofertas próprio, e o preço da subscrição desceu em conformidade. Largar e-mails de alerta, colar uma oferta e importar uma a partir do URL do LinkedIn funcionam como antes."
+  "release_notes": "A secção ClickUp das Definições indica agora exatamente o que faz: o Dawnlist lê as suas oportunidades do ClickUp e não altera nada aí.\n\nOs nossos termos de utilização foram atualizados a 22 de dezembro de 2026. Da próxima vez que abrir o Dawnlist, ser-lhe-á pedido que os leia e aceite antes de continuar.\n\nEsta atualização inclui também uma correção de segurança para a parte do Dawnlist que lê ficheiros PDF, como o seu CV."
 }

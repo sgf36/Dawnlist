@@ -40,5 +40,5 @@
     "sollicitaties bijhouden",
     "baan zoeken"
   ],
-  "release_notes": "Dawnlist 2.0 leest de vacaturemeldingen die u al ontvangt. Sla uw zoekopdrachten op bij de vacaturesites die u gebruikt, laat nieuwe vacatures naar u mailen en kies in Instellingen de mailmap waarin ze worden opgeslagen. Elke dag leest Dawnlist wat daar is binnengekomen — alleen-lezen, niets wordt verplaatst of als gelezen gemarkeerd — en beoordeelt elke vacature aan de hand van uw brief.\n\nDawnlist heeft geen eigen vacaturefeed meer, en de abonnementsprijs is daarop aangepast. Meldingsmails neerzetten, een vacature plakken en er een importeren via de LinkedIn-URL werken zoals voorheen."
+  "release_notes": "Het ClickUp-gedeelte van Instellingen zegt nu precies wat het doet: Dawnlist leest je kansen uit ClickUp en wijzigt daar niets.\n\nOnze gebruiksvoorwaarden zijn op 22 december 2026 bijgewerkt. De volgende keer dat je Dawnlist opent, wordt je gevraagd ze te lezen en te accepteren voordat je verdergaat.\n\nDeze update bevat ook een beveiligingsfix voor het onderdeel van Dawnlist dat pdf-bestanden leest, zoals je cv."
 }

@@ -40,5 +40,5 @@
     "tracker aplikacji",
     "poszukiwanie pracy"
   ],
-  "release_notes": "Dawnlist 2.0 czyta alerty o pracy, które już dostajesz. Zapisz swoje wyszukiwania w serwisach z ofertami, z których korzystasz, ustaw wysyłkę nowych ofert e-mailem i wybierz w Ustawieniach folder pocztowy, do którego trafiają. Każdego dnia Dawnlist czyta to, co tam dotarło — tylko do odczytu, nic nie jest przenoszone ani oznaczane jako przeczytane — i ocenia każde ogłoszenie względem Twojego briefu.\n\nDawnlist nie prowadzi już własnego kanału z ogłoszeniami, a cena subskrypcji została odpowiednio obniżona. Wrzucanie e-maili z alertami, wklejanie ogłoszeń i importowanie ich z adresu URL LinkedIn działa jak dotychczas."
+  "release_notes": "Sekcja ClickUp w Ustawieniach mówi teraz dokładnie, co robi: Dawnlist odczytuje Twoje oferty z ClickUp i niczego tam nie zmienia.\n\nNasze warunki użytkowania zostały zaktualizowane 22 grudnia 2026 r. Przy następnym otwarciu Dawnlist zostaniesz poproszony o zapoznanie się z nimi i ich zaakceptowanie, zanim przejdziesz dalej.\n\nTa aktualizacja zawiera również poprawkę zabezpieczeń dla tej części Dawnlist, która odczytuje pliki PDF, takie jak Twoje CV."
 }

@@ -40,5 +40,5 @@
     "penjejak permohonan",
     "pemburuan kerja"
   ],
-  "release_notes": "Dawnlist 2.0 membaca makluman pekerjaan yang sudah anda terima. Simpan carian anda di laman pekerjaan yang anda gunakan, minta mereka e-melkan jawatan baharu, dan pilih folder e-mel tempat e-mel itu difailkan dalam Tetapan. Setiap hari Dawnlist membaca apa yang tiba di situ — baca sahaja, tiada apa dialihkan atau ditanda sudah dibaca — dan menilai setiap iklan berdasarkan brief anda.\n\nDawnlist tidak lagi menjalankan suapan pekerjaannya sendiri, dan harga langganan telah diturunkan sewajarnya. Memasukkan e-mel makluman, menampal iklan dan mengimport iklan daripada URL LinkedIn-nya masih berfungsi seperti sebelum ini."
+  "release_notes": "Bahagian ClickUp dalam Tetapan kini menyatakan dengan tepat apa yang dilakukannya: Dawnlist membaca peluang anda daripada ClickUp dan tidak mengubah apa-apa di sana.\n\nTerma penggunaan kami telah dikemas kini pada 22 Disember 2026. Pada kali berikutnya anda membuka Dawnlist, anda akan diminta membaca dan menerimanya sebelum meneruskan.\n\nKemas kini ini turut merangkumi pembaikan keselamatan bagi bahagian Dawnlist yang membaca fail PDF, seperti CV anda."
 }
