@@ -40,5 +40,5 @@
     "pelacak lamaran kerja",
     "pencarian pekerjaan"
   ],
-  "release_notes": "Dawnlist 2.0 membaca notifikasi lowongan yang sudah Anda terima. Simpan pencarian Anda di situs lowongan yang Anda pakai, minta mereka mengirim email lowongan baru, lalu pilih folder email tempat email-email itu disimpan di Pengaturan. Setiap hari Dawnlist membaca apa yang masuk ke sana — baca-saja, tidak ada yang dipindahkan atau ditandai dibaca — dan menilai setiap lowongan berdasarkan brief Anda.\n\nDawnlist tidak lagi menjalankan feed lowongannya sendiri, dan harga langganan telah diturunkan menyesuaikan. Memasukkan email notifikasi, menempelkan lowongan, dan mengimpor lowongan dari URL LinkedIn-nya tetap berfungsi seperti sebelumnya."
+  "release_notes": "Bagian ClickUp di Pengaturan kini menjelaskan dengan tepat apa yang dilakukannya: Dawnlist membaca peluang Anda dari ClickUp dan tidak mengubah apa pun di sana.\n\nKetentuan penggunaan kami diperbarui pada 22 Desember 2026. Saat Anda membuka Dawnlist berikutnya, Anda akan diminta membaca dan menerimanya sebelum melanjutkan.\n\nPembaruan ini juga mencakup perbaikan keamanan untuk bagian Dawnlist yang membaca berkas PDF, seperti CV Anda."
 }

@@ -40,5 +40,5 @@
     "tracker candidaturi",
     "căutare loc de muncă"
   ],
-  "release_notes": "Dawnlist 2.0 citește alertele de joburi pe care le primești deja. Salvează-ți căutările pe site-urile de joburi pe care le folosești, setează-le să îți trimită prin e-mail rolurile noi și alege în Setări dosarul de e-mail în care sunt mutate. În fiecare zi, Dawnlist citește ce a ajuns acolo — doar pentru citire, nimic mutat sau marcat ca citit — și evaluează fiecare anunț în raport cu profilul tău.\n\nDawnlist nu mai are propriul flux de joburi, iar prețul abonamentului a scăzut în consecință. Adăugarea e-mailurilor de alertă, lipirea unui anunț și importul unuia din URL-ul său LinkedIn funcționează ca înainte."
+  "release_notes": "Secțiunea ClickUp din Setări spune acum exact ce face: Dawnlist citește oportunitățile dvs. din ClickUp și nu modifică nimic acolo.\n\nTermenii noștri de utilizare au fost actualizați pe 22 decembrie 2026. Data viitoare când deschideți Dawnlist, vi se va cere să îi citiți și să îi acceptați înainte de a continua.\n\nAceastă actualizare include și o remediere de securitate pentru partea din Dawnlist care citește fișiere PDF, cum ar fi CV-ul dvs."
 }

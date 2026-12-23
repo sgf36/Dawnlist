@@ -40,5 +40,5 @@
     "theo dõi đơn ứng tuyển",
     "săn việc làm"
   ],
-  "release_notes": "Dawnlist 2.0 đọc những thông báo việc làm bạn vốn đã nhận. Hãy lưu các tìm kiếm trên những trang tuyển dụng bạn dùng, để chúng gửi email các vị trí mới, rồi chọn trong Cài đặt thư mục thư nơi các email đó được xếp vào. Mỗi ngày Dawnlist đọc những gì đã đến đó — ở chế độ chỉ đọc, không di chuyển hay đánh dấu đã đọc bất cứ thứ gì — và đánh giá từng tin tuyển dụng so với bản tóm tắt của bạn.\n\nDawnlist không còn vận hành nguồn tin tuyển dụng riêng, và giá đăng ký đã được giảm tương ứng. Việc thả vào email thông báo, dán một tin tuyển dụng và nhập một tin từ URL LinkedIn vẫn hoạt động như trước."
+  "release_notes": "Mục ClickUp trong phần Cài đặt giờ đây nêu chính xác những gì nó làm: Dawnlist đọc các cơ hội của bạn từ ClickUp và không thay đổi bất cứ thứ gì ở đó.\n\nĐiều khoản sử dụng của chúng tôi đã được cập nhật vào ngày 22 tháng 12 năm 2026. Lần tới khi bạn mở Dawnlist, bạn sẽ được yêu cầu đọc và chấp nhận các điều khoản này trước khi tiếp tục.\n\nBản cập nhật này cũng bao gồm một bản vá bảo mật cho phần của Dawnlist chịu trách nhiệm đọc tệp PDF, chẳng hạn như CV của bạn."
 }

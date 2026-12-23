@@ -227,7 +227,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 launchUrl(Uri.parse('https://dawnlist.spencerfields.com/privacy.html')),
             child: const Text('Privacy policy'),
           ),
-          const Text('Dawnlist 2.0.0  ·  Tablets  ·  com.spencerfields.dawnlist'),
+          const Text('Dawnlist 2.0.1  ·  Tablets  ·  com.spencerfields.dawnlist'),
         ]),
       ],
     );

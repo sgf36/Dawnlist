@@ -40,5 +40,5 @@
     "pratitelj prijava",
     "traženje posla"
   ],
-  "release_notes": "Dawnlist 2.0 čita obavijesti o poslovima koje već primate. Spremite svoje pretrage na stranicama za posao koje koristite, postavite da vam nove oglase šalju e-poštom i u Postavkama odaberite mapu e-pošte u koju se spremaju. Svaki dan Dawnlist čita što je tamo stiglo — samo za čitanje, ništa se ne premješta niti označava kao pročitano — i ocjenjuje svaki oglas prema vašem profilu.\n\nDawnlist više nema vlastiti feed poslova, a cijena pretplate snižena je u skladu s tim. Ubacivanje e-poruka s obavijestima, lijepljenje oglasa i uvoz oglasa s njegova LinkedIn URL-a rade kao i prije."
+  "release_notes": "Odjeljak ClickUp u Postavkama sada točno opisuje što radi: Dawnlist čita vaše prilike iz ClickUpa i ondje ništa ne mijenja.\n\nNaši uvjeti korištenja ažurirani su 22. prosinca 2026. Pri sljedećem otvaranju aplikacije Dawnlist od vas će se zatražiti da ih pročitate i prihvatite prije nastavka.\n\nOvo ažuriranje uključuje i sigurnosni popravak za dio aplikacije Dawnlist koji čita PDF datoteke, primjerice vaš životopis."
 }

@@ -40,5 +40,5 @@
     "tracciamento candidature",
     "caccia al lavoro"
   ],
-  "release_notes": "Dawnlist 2.0 legge gli avvisi di lavoro che ricevi già. Salva le tue ricerche sui portali di lavoro che usi, fatti inviare le nuove offerte via e-mail e scegli nelle Impostazioni la cartella di posta in cui vengono archiviate. Ogni giorno Dawnlist legge ciò che vi è arrivato — in sola lettura, nulla viene spostato o contrassegnato come letto — e valuta ogni offerta rispetto al tuo profilo.\n\nDawnlist non ha più un proprio feed di offerte, e il prezzo dell'abbonamento è sceso di conseguenza. Trascinare e-mail di avviso, incollare un'offerta e importarne una dal suo URL LinkedIn funzionano come prima."
+  "release_notes": "La sezione ClickUp delle Impostazioni ora dice esattamente cosa fa: Dawnlist legge le tue opportunità da ClickUp e non vi modifica nulla.\n\nI nostri termini d'uso sono stati aggiornati il 22 dicembre 2026. Alla prossima apertura di Dawnlist ti verrà chiesto di leggerli e accettarli prima di continuare.\n\nQuesto aggiornamento include anche una correzione di sicurezza per la parte di Dawnlist che legge i file PDF, come il tuo CV."
 }

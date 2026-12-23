@@ -40,5 +40,5 @@
     "suivi des candidatures",
     "chasse à l'emploi"
   ],
-  "release_notes": "Dawnlist 2.0 lit les alertes emploi que vous recevez déjà. Enregistrez vos recherches sur les sites d'emploi que vous utilisez, faites-vous envoyer les nouvelles offres par e-mail, et choisissez dans Paramètres le dossier de messagerie où elles sont rangées. Chaque jour, Dawnlist lit ce qui y est arrivé — en lecture seule, rien n'est déplacé ni marqué comme lu — et évalue chaque offre par rapport à votre brief.\n\nDawnlist n'exploite plus son propre flux d'offres, et le prix de l'abonnement a baissé en conséquence. Déposer des e-mails d'alerte, coller une offre et en importer une depuis son URL LinkedIn fonctionnent comme avant."
+  "release_notes": "La section ClickUp des Paramètres indique désormais exactement ce qu'elle fait : Dawnlist lit vos opportunités depuis ClickUp et n'y modifie rien.\n\nNos conditions d'utilisation ont été mises à jour le 22 décembre 2026. À la prochaine ouverture de Dawnlist, il vous sera demandé de les lire et de les accepter avant de continuer.\n\nCette mise à jour comprend également un correctif de sécurité pour la partie de Dawnlist qui lit les fichiers PDF, comme votre CV."
 }

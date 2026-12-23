@@ -40,5 +40,5 @@
     "Bewerbungstracker",
     "Stellensuche"
   ],
-  "release_notes": "Dawnlist 2.0 liest die Job-Alerts, die Sie ohnehin erhalten. Speichern Sie Ihre Suchen auf den Jobbörsen, die Sie nutzen, lassen Sie sich neue Stellen per E-Mail schicken und wählen Sie in den Einstellungen den Mail-Ordner aus, in dem sie abgelegt werden. Jeden Tag liest Dawnlist, was dort eingegangen ist – nur lesend, nichts wird verschoben oder als gelesen markiert – und beurteilt jede Anzeige anhand Ihres Suchprofils.\n\nDawnlist betreibt keinen eigenen Stellenfeed mehr, und der Abopreis wurde entsprechend gesenkt. Alert-E-Mails einfügen, eine Anzeige hineinkopieren und eine über ihre LinkedIn-URL importieren funktioniert weiterhin wie bisher."
+  "release_notes": "Der ClickUp-Bereich der Einstellungen beschreibt jetzt genau, was er tut: Dawnlist liest Ihre Opportunities aus ClickUp und ändert dort nichts.\n\nUnsere Nutzungsbedingungen wurden am 22. Dezember 2026 aktualisiert. Wenn Sie Dawnlist das nächste Mal öffnen, werden Sie gebeten, sie zu lesen und zu akzeptieren, bevor Sie fortfahren.\n\nDieses Update enthält außerdem einen Sicherheitsfix für den Teil von Dawnlist, der PDF-Dateien liest, etwa Ihren Lebenslauf."
 }

@@ -40,5 +40,5 @@
     "ansökningsspårare",
     "jobbjakt"
   ],
-  "release_notes": "Dawnlist 2.0 läser de jobbbevakningar du redan får. Spara dina sökningar på de jobbsajter du använder, låt dem mejla nya tjänster till dig och välj i Inställningar den mejlmapp de läggs i. Varje dag läser Dawnlist det som kommit in där — skrivskyddat, inget flyttas eller markeras som läst — och bedömer varje annons mot din brief.\n\nDawnlist har inte längre något eget jobbflöde, och prenumerationspriset har sänkts i takt med det. Att släppa in bevakningsmejl, klistra in en annons och importera en från dess LinkedIn-URL fungerar som förut."
+  "release_notes": "ClickUp-avsnittet i Inställningar beskriver nu exakt vad det gör: Dawnlist läser dina möjligheter från ClickUp och ändrar ingenting där.\n\nVåra användarvillkor uppdaterades den 22 december 2026. Nästa gång du öppnar Dawnlist ombeds du läsa och godkänna dem innan du fortsätter.\n\nDen här uppdateringen innehåller även en säkerhetsfix för den del av Dawnlist som läser PDF-filer, till exempel ditt CV."
 }

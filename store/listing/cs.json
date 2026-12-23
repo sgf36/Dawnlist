@@ -40,5 +40,5 @@
     "sledování žádostí",
     "hledání zaměstnání"
   ],
-  "release_notes": "Dawnlist 2.0 čte upozornění na pracovní nabídky, která už dostáváte. Uložte si svá vyhledávání na pracovních portálech, které používáte, nechte si nové nabídky posílat e-mailem a v Nastavení vyberte poštovní složku, do které se ukládají. Každý den Dawnlist přečte, co tam přišlo – pouze pro čtení, nic se nepřesouvá ani neoznačuje jako přečtené – a posoudí každou nabídku podle vašeho zadání.\n\nDawnlist už neprovozuje vlastní kanál pracovních nabídek a cena předplatného se tomu odpovídajícím způsobem snížila. Přetahování e-mailů s upozorněním, vkládání nabídky a import z adresy URL na LinkedInu fungují jako dříve."
+  "release_notes": "Sekce ClickUp v Nastavení nyní přesně popisuje, co dělá: Dawnlist čte vaše příležitosti z ClickUpu a nic v něm nemění.\n\nNaše podmínky použití byly aktualizovány 22. prosince 2026. Při příštím otevření aplikace Dawnlist budete požádáni, abyste si je přečetli a přijali, než budete pokračovat.\n\nTato aktualizace rovněž obsahuje bezpečnostní opravu té části aplikace Dawnlist, která čte soubory PDF, například váš životopis."
 }
