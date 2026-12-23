@@ -1,0 +1,7 @@
+# Copy to key.properties (git-ignored). Never commit the real file.
+# The keystore lives at C:\Users\SpencerFields\signing\Dawnlist-Android-upload-keystore.jks
+# Password is in Credential Manager: service dawnlist-android-upload-keystore / account upload
+storePassword=
+keyPassword=
+keyAlias=upload
+storeFile=C:\\Users\\SpencerFields\\signing\\Dawnlist-Android-upload-keystore.jks
